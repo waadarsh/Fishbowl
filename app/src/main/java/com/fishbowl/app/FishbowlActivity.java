@@ -10957,7 +10957,7 @@ public final class FishbowlActivity extends AppCompatActivity
                     btnTestTranscode.setText("BENCHMARK SOFTWARE NEON");
                     String res = "Software Benchmark: " + (tr.success ? "SUCCESS" : "FAILED") +
                             " | " + tr.speed + " (" + tr.fps + " fps) | " + tr.inputCodec + " -> " + tr.outputCodec +
-                            " (" + tr.durationMs + " ms)";
+                            " (" + tr.durationMs + " ms)" + (tr.success ? "" : "\n" + tr.error);
                     tvDiag.setText(res);
                     tvDiag.setTextColor(tr.success ? Color.parseColor("#81C784") : Color.parseColor("#E57373"));
                 });
@@ -10977,7 +10977,7 @@ public final class FishbowlActivity extends AppCompatActivity
                 runOnUiThread(() -> {
                     btnProbeHw.setEnabled(true);
                     btnProbeHw.setText("PROBE HARDWARE MEDIACODEC");
-                    String res = "Hardware Probe: " + (tr.success ? "SUCCESS" : "DIAGNOSTIC REPORT") +
+                    String res = "Hardware Probe: " + (tr.success ? "SUCCESS" : "FAILED") +
                             "\n" + (tr.details != null && !tr.details.isEmpty() ? tr.details : tr.error);
                     tvDiag.setText(res);
                     tvDiag.setTextColor(tr.success ? Color.parseColor("#81C784") : Color.parseColor("#FFB74D"));
@@ -10999,7 +10999,8 @@ public final class FishbowlActivity extends AppCompatActivity
                     btnBenchAudio.setEnabled(true);
                     btnBenchAudio.setText("BENCHMARK AUDIO (AC3 -> AAC)");
                     String res = "Audio Benchmark: " + (tr.success ? "SUCCESS" : "FAILED") +
-                            " | " + tr.speed + " | AC3 5.1 -> AAC 2.0 (" + tr.durationMs + " ms)";
+                            " | " + tr.speed + " | AC3 5.1 -> AAC 2.0 (" + tr.durationMs + " ms)"
+                            + (tr.success ? "" : "\n" + tr.error);
                     tvDiag.setText(res);
                     tvDiag.setTextColor(tr.success ? Color.parseColor("#81C784") : Color.parseColor("#E57373"));
                 });

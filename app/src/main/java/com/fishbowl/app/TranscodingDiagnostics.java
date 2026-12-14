@@ -10,14 +10,20 @@ import com.termux.shared.termux.TermuxConstants;
 
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class TranscodingDiagnostics {
     private static final String TAG = "TranscodingDiagnostics";
@@ -214,16 +220,24 @@ public final class TranscodingDiagnostics {
             File ffmpeg = getFFmpegExecutable();
             sb.append("Binary Path: ").append(ffmpeg.getAbsolutePath()).append("\n");
             sb.append("Binary Exists: ").append(ffmpeg.exists() && ffmpeg.canExecute() ? "YES" : "NO").append("\n");
-            String hwaccels = runCommand(ffmpeg.getAbsolutePath(), "-hwaccels", 10);
-            sb.append("FFmpeg Compiled -hwaccels: ").append(hwaccels != null && !hwaccels.isEmpty() ? hwaccels.replace("\n", " ") : "None").append("\n");
+            List<String> hwaccels = getHwaccels();
+            sb.append("FFmpeg Compiled -hwaccels: ").append(hwaccels.isEmpty() ? "None" : String.join(", ", hwaccels)).append("\n");
             boolean mcSupp = isFFmpegHardwareSupported();
-            sb.append("Native MediaCodec HWAccel in FFmpeg: ").append(mcSupp ? "ENABLED" : "NOT COMPILED IN UPSTREAM BUILD").append("\n");
-            sb.append("Active Transcoding Engine: ").append(mcSupp ? "Hardware MediaCodec" : "Software Multi-threaded NEON SIMD (Verified @ 60 FPS)").append("\n");
+            sb.append("Native MediaCodec HWAccel in FFmpeg: ").append(mcSupp ? "ENABLED" : "NOT IN THIS BUILD").append("\n");
+            sb.append("Active Transcoding Engine: ").append(activeEngine(mcSupp, VideoChip.isSwitchedOn())).append("\n");
 
         } catch (Throwable t) {
             sb.append("Error auditing codecs: ").append(t.getMessage()).append("\n");
         }
         return sb.toString();
+    }
+
+    /** A build that can use the chip only does so while the Fishbowl switch is on. */
+    static String activeEngine(boolean ffmpegCanUseChip, boolean switchOn) {
+        if (ffmpegCanUseChip && switchOn) {
+            return "Video chip (MediaCodec), with software for videos the chip cannot handle";
+        }
+        return ffmpegCanUseChip ? "Software (the video chip switch is off)" : "Software";
     }
 
     private static void appendCodecDetails(StringBuilder sb, MediaCodecInfo info) {
@@ -272,10 +286,192 @@ public final class TranscodingDiagnostics {
     }
 
     public static boolean isFFmpegHardwareSupported() {
-        File ffmpeg = getFFmpegExecutable();
-        if (!ffmpeg.exists()) return false;
-        String hwaccels = runCommand(ffmpeg.getAbsolutePath(), "-hwaccels", 10);
-        return hwaccels != null && (hwaccels.contains("mediacodec") || hwaccels.contains("qsv") || hwaccels.contains("vaapi"));
+        List<String> methods = getHwaccels();
+        return methods.contains("mediacodec") || methods.contains("qsv") || methods.contains("vaapi");
+    }
+
+    private static List<String> getHwaccels() {
+        File prefix = TermuxConstants.TERMUX_PREFIX_DIR;
+        File ffmpeg = benchmarkBinary(prefix);
+        if (!ffmpeg.exists()) return Collections.emptyList();
+        try {
+            Run run = runLimited(Arrays.asList(ffmpeg.getAbsolutePath(), "-hide_banner", "-hwaccels"),
+                    libraryPath(prefix), TimeUnit.SECONDS.toMillis(TIME_LIMIT_SECONDS));
+            return run.succeeded() ? parseHwaccels(run.tail) : Collections.emptyList();
+        } catch (Exception e) {
+            Log.w(TAG, "Could not list hardware methods", e);
+            return Collections.emptyList();
+        }
+    }
+
+    /** The names listed under FFmpeg's "Hardware acceleration methods:" heading, one per line. */
+    static List<String> parseHwaccels(String output) {
+        List<String> methods = new ArrayList<>();
+        boolean listed = false;
+        for (String line : output.split("[\\r\\n]+")) {
+            String name = line.trim();
+            if (name.equals("Hardware acceleration methods:")) {
+                listed = true;
+            } else if (listed && name.matches("[a-z0-9_]+")) {
+                methods.add(name);
+            }
+        }
+        return methods;
+    }
+
+    static final int TIME_LIMIT_SECONDS = 20;
+    private static final int OUTPUT_TAIL_BYTES = 4096;
+
+    /** How one FFmpeg run ended: its exit code, or a timeout, plus the last part of what it printed. */
+    static final class Run {
+        final boolean timedOut;
+        final int exitCode;
+        final String tail;
+        final long durationMs;
+
+        Run(boolean timedOut, int exitCode, String tail, long durationMs) {
+            this.timedOut = timedOut;
+            this.exitCode = exitCode;
+            this.tail = tail;
+            this.durationMs = durationMs;
+        }
+
+        boolean succeeded() {
+            return !timedOut && exitCode == 0;
+        }
+    }
+
+    /**
+     * Runs a command with a hard time limit. Only the end of its output is kept, so a process that
+     * prints errors endlessly cannot fill the app's memory, and it is killed before this returns.
+     */
+    static Run runLimited(List<String> command, String libraryPath, long limitMs)
+            throws IOException, InterruptedException {
+        ProcessBuilder pb = new ProcessBuilder(command);
+        if (libraryPath != null) pb.environment().put("LD_LIBRARY_PATH", libraryPath);
+        pb.redirectErrorStream(true);
+        long startMs = System.currentTimeMillis();
+        Process process = pb.start();
+
+        byte[] ring = new byte[OUTPUT_TAIL_BYTES];
+        long[] total = {0};
+        Thread reader = new Thread(() -> {
+            byte[] chunk = new byte[1024];
+            try (InputStream in = process.getInputStream()) {
+                int n;
+                while ((n = in.read(chunk)) != -1) {
+                    synchronized (ring) {
+                        for (int i = 0; i < n; i++) ring[(int) (total[0]++ % ring.length)] = chunk[i];
+                    }
+                }
+            } catch (IOException ignored) {
+                // the stream closes under us when the process is killed
+            }
+        }, "ffmpeg-output");
+        reader.setDaemon(true);
+        reader.start();
+
+        // Polls, because Process.waitFor with a time limit needs Android 8 and the app runs on 5
+        Integer exit = null;
+        try {
+            while (exit == null && System.currentTimeMillis() - startMs < limitMs) {
+                try {
+                    exit = process.exitValue();
+                } catch (IllegalThreadStateException stillRunning) {
+                    Thread.sleep(50);
+                }
+            }
+        } finally {
+            if (exit == null) process.destroy(); // SIGKILL on Android
+        }
+        long durationMs = System.currentTimeMillis() - startMs;
+        process.waitFor();
+        reader.join(2000);
+
+        String tail;
+        synchronized (ring) {
+            int length = (int) Math.min(total[0], ring.length);
+            byte[] ordered = new byte[length];
+            for (int i = 0; i < length; i++) ordered[i] = ring[(int) ((total[0] - length + i) % ring.length)];
+            tail = new String(ordered, StandardCharsets.UTF_8);
+        }
+        return new Run(exit == null, exit == null ? -1 : exit, tail, durationMs);
+    }
+
+    /**
+     * The FFmpeg that benchmarks run. The video chip launcher sits in front of it and would move a
+     * software benchmark onto the chip, so the binary behind the launcher is used when there is one.
+     */
+    static File benchmarkBinary(File prefix) {
+        File behindLauncher = new File(prefix, "opt/jellyfin/bin/ffmpeg.bin");
+        if (behindLauncher.canExecute()) return behindLauncher;
+        File bundled = new File(prefix, "opt/jellyfin/bin/ffmpeg");
+        if (bundled.canExecute()) return bundled;
+        File system = new File(prefix, "bin/ffmpeg");
+        return system.canExecute() ? system : bundled;
+    }
+
+    private static String libraryPath(File prefix) {
+        String path = new File(prefix, "opt/jellyfin/lib").getAbsolutePath()
+                + ":" + new File(prefix, "lib").getAbsolutePath();
+        File syslib = new File(prefix, "opt/jellyfin/syslib");
+        return syslib.isDirectory() ? syslib.getAbsolutePath() + ":" + path : path;
+    }
+
+    /** 8-bit 4:2:0, the format phone video chips decode. The test pattern alone would give 4:4:4. */
+    static List<String> testClipCommand(String ffmpeg, String output) {
+        return Arrays.asList(ffmpeg, "-nostdin",
+                "-f", "lavfi", "-i", "testsrc=duration=2:size=1920x1080:rate=30",
+                "-f", "lavfi", "-i", "sine=frequency=1000:duration=2",
+                "-pix_fmt", "yuv420p", "-c:v", "libx265", "-c:a", "ac3",
+                "-f", "matroska", "-y", output);
+    }
+
+    /** What went wrong, taken from how the run actually ended. */
+    static String describeFailure(Run run) {
+        if (run.timedOut) {
+            return "FFmpeg did not finish within " + TIME_LIMIT_SECONDS + " seconds, so it was stopped."
+                    + lastLines(run.tail);
+        }
+        if (run.tail.contains("Unknown decoder") || run.tail.contains("Unknown encoder")
+                || run.tail.contains("Unrecognized hwaccel")) {
+            return "This FFmpeg build cannot use the video chip." + lastLines(run.tail);
+        }
+        if (run.exitCode == 0) {
+            return "FFmpeg finished but wrote no output file." + lastLines(run.tail);
+        }
+        return "FFmpeg failed with exit code " + run.exitCode + "." + lastLines(run.tail);
+    }
+
+    private static String lastLines(String output) {
+        String[] lines = output.trim().split("[\\r\\n]+");
+        StringBuilder sb = new StringBuilder();
+        for (int i = Math.max(0, lines.length - 3); i < lines.length; i++) {
+            String line = lines[i].trim();
+            if (line.isEmpty()) continue;
+            sb.append('\n').append(line.length() > 160 ? line.substring(0, 160) : line);
+        }
+        return sb.toString();
+    }
+
+    private static final Pattern SPEED = Pattern.compile("speed=\\s*([0-9.]+x)");
+    private static final Pattern FRAMES = Pattern.compile("frame=\\s*([0-9]+)");
+
+    private static String lastMatch(Pattern pattern, String text) {
+        Matcher matcher = pattern.matcher(text);
+        String found = null;
+        while (matcher.find()) found = matcher.group(1);
+        return found;
+    }
+
+    /** Fills speed and the average frame rate of the whole run from FFmpeg's progress line. */
+    static void readProgress(Run run, TranscodeTestResult result) {
+        String speed = lastMatch(SPEED, run.tail);
+        if (speed != null) result.speed = speed;
+        String frames = lastMatch(FRAMES, run.tail);
+        if (frames != null && run.durationMs > 0) {
+            result.fps = String.valueOf(Long.parseLong(frames) * 1000 / run.durationMs);
+        }
     }
 
     public static TranscodeTestResult runTestTranscode(Context context) {
@@ -285,7 +481,13 @@ public final class TranscodingDiagnostics {
     /** Run an empirical end-to-end transcode test of a real media segment using bundled FFmpeg. */
     public static TranscodeTestResult runTestTranscode(Context context, boolean testHardwareMode) {
         TranscodeTestResult result = new TranscodeTestResult();
-        File ffmpeg = getFFmpegExecutable();
+        if (testHardwareMode) {
+            result.transcodeMode = "Video chip (MediaCodec)";
+            result.decodeType = "Hardware (hevc_mediacodec)";
+            result.encodeType = "Hardware (h264_mediacodec)";
+        }
+        File prefix = TermuxConstants.TERMUX_PREFIX_DIR;
+        File ffmpeg = benchmarkBinary(prefix);
         if (!ffmpeg.exists()) {
             result.success = false;
             result.error = "FFmpeg executable not found: " + ffmpeg.getAbsolutePath();
@@ -293,119 +495,51 @@ public final class TranscodingDiagnostics {
         }
 
         File homeDir = TermuxConstants.TERMUX_HOME_DIR;
-        File inputFile = new File(homeDir, "diag_test_in.mkv");
+        File inputFile = new File(homeDir, "diag_test_in_420.mkv");
         File outputFile = new File(homeDir, "diag_test_out.mp4");
-
-        File prefixDir = TermuxConstants.TERMUX_PREFIX_DIR;
-        String libDir = new File(prefixDir, "lib").getAbsolutePath();
-        String ffmpegLibDir = new File(prefixDir, "opt/jellyfin/lib").getAbsolutePath();
+        String libs = libraryPath(prefix);
+        long limitMs = TimeUnit.SECONDS.toMillis(TIME_LIMIT_SECONDS);
 
         try {
             // Step 1: Generate a controlled 2-second 1080p HEVC + AC3 test input if not present
+            new File(homeDir, "diag_test_in.mkv").delete(); // the 4:4:4 clip of earlier versions
             if (!inputFile.exists() || inputFile.length() == 0) {
-                ProcessBuilder pbGen = new ProcessBuilder(
-                        ffmpeg.getAbsolutePath(),
-                        "-f", "lavfi", "-i", "testsrc=duration=2:size=1920x1080:rate=30",
-                        "-f", "lavfi", "-i", "sine=frequency=1000:duration=2",
-                        "-c:v", "libx265", "-c:a", "ac3",
-                        "-y", inputFile.getAbsolutePath()
-                );
-                pbGen.environment().put("LD_LIBRARY_PATH", libDir + ":" + ffmpegLibDir);
-                pbGen.redirectErrorStream(true);
-                Process pGen = pbGen.start();
-                drain(pGen);
-                pGen.waitFor(15, TimeUnit.SECONDS);
-            }
-
-            if (!inputFile.exists() || inputFile.length() == 0) {
-                result.success = false;
-                result.error = "Failed to create synthetic test source file";
-                return result;
+                File partial = new File(homeDir, "diag_test_in_420.tmp");
+                Run generated = runLimited(testClipCommand(ffmpeg.getAbsolutePath(),
+                        partial.getAbsolutePath()), libs, limitMs);
+                if (!generated.succeeded() || !partial.renameTo(inputFile)) {
+                    partial.delete();
+                    result.success = false;
+                    result.error = "Could not create the test clip. " + describeFailure(generated);
+                    return result;
+                }
             }
 
             // Step 2: Transcode HEVC 1080p -> H.264 720p with AAC audio
-            long startMs = System.currentTimeMillis();
-            List<String> cmd = new ArrayList<>();
-            cmd.add(ffmpeg.getAbsolutePath());
-
+            List<String> cmd = new ArrayList<>(Arrays.asList(ffmpeg.getAbsolutePath(), "-nostdin"));
             if (testHardwareMode) {
-                result.transcodeMode = "Hardware (MediaCodec Probe)";
-                result.decodeType = "Hardware (hevc_mediacodec)";
-                result.encodeType = "Hardware (h264_mediacodec)";
-                cmd.add("-hwaccel");
-                cmd.add("mediacodec");
-                cmd.add("-c:v");
-                cmd.add("hevc_mediacodec");
-                cmd.add("-i");
-                cmd.add(inputFile.getAbsolutePath());
-                cmd.add("-vf");
-                cmd.add("scale=1280:720");
-                cmd.add("-c:v");
-                cmd.add("h264_mediacodec");
-                cmd.add("-b:v");
-                cmd.add("3M");
-                cmd.add("-c:a");
-                cmd.add("aac");
-                cmd.add("-b:a");
-                cmd.add("128k");
-                cmd.add("-y");
-                cmd.add(outputFile.getAbsolutePath());
-            } else {
-                result.transcodeMode = "Software (NEON SIMD)";
-                result.decodeType = "Software (hevc native)";
-                result.encodeType = "Software (libx264 veryfast)";
-                cmd.add("-i");
-                cmd.add(inputFile.getAbsolutePath());
-                cmd.add("-vf");
-                cmd.add("scale=1280:720");
-                cmd.add("-c:v");
-                cmd.add("libx264");
-                cmd.add("-preset");
-                cmd.add("veryfast");
-                cmd.add("-c:a");
-                cmd.add("aac");
-                cmd.add("-b:a");
-                cmd.add("128k");
-                cmd.add("-y");
-                cmd.add(outputFile.getAbsolutePath());
+                cmd.addAll(Arrays.asList("-hwaccel", "mediacodec", "-c:v", "hevc_mediacodec"));
             }
+            cmd.addAll(Arrays.asList("-i", inputFile.getAbsolutePath(), "-vf", "scale=1280:720"));
+            if (testHardwareMode) {
+                cmd.addAll(Arrays.asList("-c:v", "h264_mediacodec", "-b:v", "3M"));
+            } else {
+                cmd.addAll(Arrays.asList("-c:v", "libx264", "-preset", "veryfast"));
+            }
+            cmd.addAll(Arrays.asList("-c:a", "aac", "-b:a", "128k", "-y", outputFile.getAbsolutePath()));
 
-            ProcessBuilder pb = new ProcessBuilder(cmd);
-            pb.environment().put("LD_LIBRARY_PATH", libDir + ":" + ffmpegLibDir);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String outputLog = drain(p);
-            boolean finished = p.waitFor(20, TimeUnit.SECONDS);
-            long durationMs = System.currentTimeMillis() - startMs;
-            result.durationMs = durationMs;
+            outputFile.delete();
+            Run run = runLimited(cmd, libs, limitMs);
+            result.durationMs = run.durationMs;
 
-            if (finished && p.exitValue() == 0 && outputFile.exists() && outputFile.length() > 0) {
+            if (run.succeeded() && outputFile.length() > 0) {
                 result.success = true;
-                result.ffmpegVersion = "7.1.4-Jellyfin";
-                for (String line : outputLog.split("\n")) {
-                    if (line.contains("speed=") && line.contains("fps=")) {
-                        int speedIdx = line.indexOf("speed=");
-                        if (speedIdx != -1) {
-                            result.speed = line.substring(speedIdx + 6).trim();
-                        }
-                        int fpsIdx = line.indexOf("fps=");
-                        if (fpsIdx != -1) {
-                            int nextSpace = line.indexOf(' ', fpsIdx + 5);
-                            result.fps = line.substring(fpsIdx + 4, nextSpace != -1 ? nextSpace : line.length()).trim();
-                        }
-                    }
-                }
+                readProgress(run, result);
                 result.details = String.format(Locale.ROOT, "%s: 1080p HEVC -> 720p H.264 (2.0s) in %d ms (Speed: %s, %s fps)",
-                        result.transcodeMode, durationMs, result.speed, result.fps);
+                        result.transcodeMode, run.durationMs, result.speed, result.fps);
             } else {
                 result.success = false;
-                if (testHardwareMode) {
-                    result.error = "FFmpeg build lacks h264_mediacodec (Exit code " + (finished ? p.exitValue() : "TIMED_OUT") + ")";
-                    result.details = "Device SoC has hardware encoders (c2.qti.avc.encoder), but upstream FFmpeg binary was compiled without --enable-mediacodec. Multi-threaded Software NEON SIMD handles active transcoding smoothly at 60 FPS.";
-                } else {
-                    result.error = "FFmpeg exited with code " + (finished ? p.exitValue() : "TIMED_OUT");
-                    result.details = outputLog.length() > 300 ? outputLog.substring(outputLog.length() - 300) : outputLog;
-                }
+                result.error = describeFailure(run);
             }
 
         } catch (Throwable t) {
@@ -425,7 +559,8 @@ public final class TranscodingDiagnostics {
         result.inputAudio = "AC3 5.1";
         result.outputAudio = "AAC 2.0";
 
-        File ffmpeg = getFFmpegExecutable();
+        File prefix = TermuxConstants.TERMUX_PREFIX_DIR;
+        File ffmpeg = benchmarkBinary(prefix);
         if (!ffmpeg.exists()) {
             result.success = false;
             result.error = "FFmpeg executable not found: " + ffmpeg.getAbsolutePath();
@@ -435,54 +570,37 @@ public final class TranscodingDiagnostics {
         File homeDir = TermuxConstants.TERMUX_HOME_DIR;
         File inputAudio = new File(homeDir, "diag_audio_in.ac3");
         File outputAudio = new File(homeDir, "diag_audio_out.m4a");
-
-        File prefixDir = TermuxConstants.TERMUX_PREFIX_DIR;
-        String libDir = new File(prefixDir, "lib").getAbsolutePath();
-        String ffmpegLibDir = new File(prefixDir, "opt/jellyfin/lib").getAbsolutePath();
+        String libs = libraryPath(prefix);
+        long limitMs = TimeUnit.SECONDS.toMillis(TIME_LIMIT_SECONDS);
 
         try {
             if (!inputAudio.exists() || inputAudio.length() == 0) {
-                ProcessBuilder pbGen = new ProcessBuilder(
-                        ffmpeg.getAbsolutePath(),
+                Run generated = runLimited(Arrays.asList(ffmpeg.getAbsolutePath(), "-nostdin",
                         "-f", "lavfi", "-i", "sine=frequency=1000:duration=4",
                         "-c:a", "ac3", "-b:a", "640k",
-                        "-y", inputAudio.getAbsolutePath()
-                );
-                pbGen.environment().put("LD_LIBRARY_PATH", libDir + ":" + ffmpegLibDir);
-                pbGen.redirectErrorStream(true);
-                Process pGen = pbGen.start();
-                drain(pGen);
-                pGen.waitFor(10, TimeUnit.SECONDS);
+                        "-y", inputAudio.getAbsolutePath()), libs, limitMs);
+                if (!generated.succeeded()) {
+                    inputAudio.delete();
+                    result.success = false;
+                    result.error = "Could not create the test sound. " + describeFailure(generated);
+                    return result;
+                }
             }
 
-            long startMs = System.currentTimeMillis();
-            ProcessBuilder pb = new ProcessBuilder(
-                    ffmpeg.getAbsolutePath(),
+            outputAudio.delete();
+            Run run = runLimited(Arrays.asList(ffmpeg.getAbsolutePath(), "-nostdin",
                     "-i", inputAudio.getAbsolutePath(),
                     "-c:a", "aac", "-b:a", "192k", "-ac", "2",
-                    "-y", outputAudio.getAbsolutePath()
-            );
-            pb.environment().put("LD_LIBRARY_PATH", libDir + ":" + ffmpegLibDir);
-            pb.redirectErrorStream(true);
-            Process p = pb.start();
-            String outputLog = drain(p);
-            boolean finished = p.waitFor(15, TimeUnit.SECONDS);
-            long durationMs = System.currentTimeMillis() - startMs;
-            result.durationMs = durationMs;
+                    "-y", outputAudio.getAbsolutePath()), libs, limitMs);
+            result.durationMs = run.durationMs;
 
-            if (finished && p.exitValue() == 0 && outputAudio.exists() && outputAudio.length() > 0) {
+            if (run.succeeded() && outputAudio.length() > 0) {
                 result.success = true;
-                for (String line : outputLog.split("\n")) {
-                    if (line.contains("speed=")) {
-                        int speedIdx = line.indexOf("speed=");
-                        result.speed = line.substring(speedIdx + 6).trim();
-                    }
-                }
-                result.details = String.format(Locale.ROOT, "Audio Transcode: AC3 5.1 -> AAC 2.0 (4.0s) in %d ms (Speed: %s)", durationMs, result.speed);
+                readProgress(run, result);
+                result.details = String.format(Locale.ROOT, "Audio Transcode: AC3 5.1 -> AAC 2.0 (4.0s) in %d ms (Speed: %s)", run.durationMs, result.speed);
             } else {
                 result.success = false;
-                result.error = "FFmpeg exit code " + (finished ? p.exitValue() : "TIMED_OUT");
-                result.details = outputLog.length() > 200 ? outputLog.substring(outputLog.length() - 200) : outputLog;
+                result.error = describeFailure(run);
             }
         } catch (Throwable t) {
             result.success = false;
@@ -511,17 +629,6 @@ public final class TranscodingDiagnostics {
                 (hasFont ? fallbackFont : "None (May cause missing glyphs)") +
                 ". Direct Subtitle Extraction: ENABLED.";
         return result;
-    }
-
-    private static String drain(Process p) {
-        StringBuilder sb = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line).append("\n");
-            }
-        } catch (Throwable ignored) {}
-        return sb.toString();
     }
 
     private static String runCommand(String binary, String arg, int maxLines) {
