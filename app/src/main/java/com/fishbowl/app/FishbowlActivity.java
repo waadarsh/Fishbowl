@@ -9703,7 +9703,7 @@ public final class FishbowlActivity extends AppCompatActivity
         content.addView(createSettingsDivider());
         content.addView(buildSpecRow("Subtitle Renderer", "Embedded Subtitles (libass)"));
         content.addView(createSettingsDivider());
-        content.addView(buildSpecRow("Hardware Acceleration", "MediaCodec / ARM64 NEON"));
+        content.addView(buildVideoChipRow());
         content.addView(createSettingsDivider());
 
         // Diagnostic benchmarks action
@@ -9742,6 +9742,40 @@ public final class FishbowlActivity extends AppCompatActivity
                 content,
                 false
         );
+    }
+
+    private View buildVideoChipRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(2), 0, dp(4));
+
+        LinearLayout textCol = new LinearLayout(this);
+        textCol.setOrientation(LinearLayout.VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("Use phone's video chip");
+        title.setTextSize(13f);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setTextColor(Color.parseColor("#F4F4F5"));
+        textCol.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText("Transcode with less processor use and heat. Falls back to software if the chip cannot handle a video.");
+        sub.setTextSize(10.5f);
+        sub.setTextColor(Color.parseColor("#71717A"));
+        sub.setPadding(0, dp(1), 0, 0);
+        textCol.addView(sub);
+        row.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
+
+        Switch chipSwitch = new Switch(this);
+        chipSwitch.setChecked(VideoChip.isSwitchedOn());
+        chipSwitch.setOnCheckedChangeListener((v, checked) -> {
+            if (!VideoChip.setSwitchedOn(checked)) {
+                Toast.makeText(this, "Could not save this setting", Toast.LENGTH_SHORT).show();
+            }
+        });
+        row.addView(chipSwitch);
+        return row;
     }
 
     // -- Section 6: Software Updates (Drawer) ----------------------------------
