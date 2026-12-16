@@ -905,6 +905,8 @@ public class JellyfinController {
             env.put("DOTNET_EnableWriteXorExecute", "0");
             env.put("DOTNET_TieredPGO", "0");
 
+            JellyfinBootstrapper.addPathFix(ctx, env);
+
             // §2: Merge stdout+stderr to prevent blocked pipe
             pb.redirectErrorStream(true);
 
