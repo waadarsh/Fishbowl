@@ -904,7 +904,7 @@ public class JellyfinController {
             env.put("DOTNET_SYSTEM_NET_HTTP_USESOCKETSHTTPHANDLER", "1");
             env.put("DOTNET_gcServer", "0");
             env.put("DOTNET_gcConcurrent", "1");
-            env.put("DOTNET_GCHighMemPercent", "80");
+            env.put("DOTNET_GCHighMemPercent", "50"); // 0x50 = 80% of the phone's memory
             env.put("DOTNET_ThreadPool_MinThreads", "4");
             env.put("DOTNET_ThreadPool_MaxThreads", "48");
             env.put("DOTNET_DefaultStackSize", "200000"); // 0x200000 = 2MB (CoreCLR parses DWORD as hex)
