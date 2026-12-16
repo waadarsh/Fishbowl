@@ -66,6 +66,8 @@ public class JellyfinBootstrapper {
         File jellyfinDll = new File(TermuxConstants.TERMUX_PREFIX_DIR, "lib/jellyfin/jellyfin.dll");
         File dotnetBin = new File(TermuxConstants.TERMUX_PREFIX_DIR, "lib/dotnet/dotnet");
         File ffmpegBin = new File(TermuxConstants.TERMUX_PREFIX_DIR, "opt/jellyfin/bin/ffmpeg");
+        // An app update moves the packaged programs, so point the links at them before looking
+        if (context != null && marker.exists()) ServerPrograms.link(context);
         boolean ready = marker.exists() && jellyfinDll.exists() && dotnetBin.exists() && ffmpegBin.exists();
         if (ready) {
             isInitializedCached = true;
@@ -672,13 +674,12 @@ public class JellyfinBootstrapper {
                         }
                     } else {
                         ensureParentWritable(targetFile);
-                        if (targetFile.exists()) {
-                            if (!targetFile.delete()) {
-                                try {
-                                    targetFile.setWritable(true, false);
-                                    targetFile.delete();
-                                } catch (Exception ignored) {}
-                            }
+                        // delete() also removes a link whose target is gone, which exists() does not see
+                        if (!targetFile.delete() && targetFile.exists()) {
+                            try {
+                                targetFile.setWritable(true, false);
+                                targetFile.delete();
+                            } catch (Exception ignored) {}
                         }
                         try (OutputStream out = new BufferedOutputStream(new FileOutputStream(targetFile))) {
                             int count;

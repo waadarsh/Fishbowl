@@ -1,17 +1,17 @@
 package com.fishbowl.app;
 
+import com.fishbowl.app.ui.WebUi;
+import com.fishbowl.app.ui.WebViews;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.graphics.Color;
-import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
@@ -23,12 +23,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.BuildConfig;
@@ -50,9 +46,7 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
     private WebView web;
     private FrameLayout rootLayout;
     private View loadingView;
-    private TextView loadingText;
-    private ProgressBar loadingBar;
-    private LinearLayout loadingActionBox;
+    private final WebUi webUi = new WebUi();
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private JellyfinController controller;
@@ -64,7 +58,6 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
 
     private static final int COLOR_BG = Color.BLACK;
     private static final int COLOR_SURFACE = Color.BLACK;
-    private static final int COLOR_BORDER = Color.argb(20, 255, 255, 255);
     private static final int COLOR_TEXT_PRIMARY = Color.parseColor("#F8FAFC");
     private static final int COLOR_TEXT_MUTED = Color.parseColor("#8A9198");
     private static final int COLOR_ACCENT = Color.parseColor("#10B981");
@@ -383,54 +376,15 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
     }
 
     private View createLoadingView() {
-        FrameLayout layout = new FrameLayout(this);
-        layout.setBackgroundColor(COLOR_BG);
-
-        LinearLayout centerBox = new LinearLayout(this);
-        centerBox.setOrientation(LinearLayout.VERTICAL);
-        centerBox.setGravity(Gravity.CENTER);
-
-        loadingBar = new ProgressBar(this);
-        centerBox.addView(loadingBar);
-
-        loadingText = new TextView(this);
-        loadingText.setText(customTitle != null ? "Starting " + customTitle + "..." : "Starting Pocketfin...");
-        loadingText.setTextColor(Color.WHITE);
-        loadingText.setTextSize(15);
-        loadingText.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams txtParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        txtParams.topMargin = dp(16);
-        centerBox.addView(loadingText, txtParams);
-
-        loadingActionBox = new LinearLayout(this);
-        loadingActionBox.setOrientation(LinearLayout.HORIZONTAL);
-        loadingActionBox.setGravity(Gravity.CENTER);
-        loadingActionBox.setVisibility(View.GONE);
-        LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        actionParams.topMargin = dp(16);
-        centerBox.addView(loadingActionBox, actionParams);
-
-        FrameLayout.LayoutParams boxParams = new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        layout.addView(centerBox, boxParams);
-
-        return layout;
+        webUi.setMessage("Starting " + (customTitle != null ? customTitle : "Pocketfin") + "...");
+        return WebViews.loading(this, webUi);
     }
 
     private void connectToCustomService() {
         if (customUrl == null) return;
         loadingView.setVisibility(View.VISIBLE);
         web.setVisibility(View.GONE);
-        if (loadingBar != null) loadingBar.setVisibility(View.VISIBLE);
-        if (loadingActionBox != null) {
-            loadingActionBox.removeAllViews();
-            loadingActionBox.setVisibility(View.GONE);
-        }
-        if (loadingText != null) {
-            loadingText.setText("Connecting to " + (customTitle != null ? customTitle : "service") + "...");
-        }
+        webUi.setMessage("Connecting to " + (customTitle != null ? customTitle : "service") + "...");
 
         loaded = true;
         loadingView.setVisibility(View.GONE);
@@ -461,58 +415,15 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
     }
 
     private View createHeaderBar(String initialUrl) {
-        LinearLayout wrapper = new LinearLayout(this);
-        wrapper.setOrientation(LinearLayout.VERTICAL);
-
-        LinearLayout bar = new LinearLayout(this);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackgroundColor(Color.BLACK);
-        bar.setPadding(dp(8), 0, dp(8), 0);
-
-        // 1. Back button (Icon only, no text)
-        ImageView btnBack = new ImageView(this);
-        btnBack.setImageResource(R.drawable.ic_back);
-        btnBack.setColorFilter(Color.WHITE);
-        btnBack.setContentDescription("Back");
-        btnBack.setPadding(dp(10), dp(10), dp(10), dp(10));
-        btnBack.setClickable(true);
-        btnBack.setFocusable(true);
-        btnBack.setOnClickListener(v -> {
+        return WebViews.header(this, () -> {
             if (web != null && web.canGoBack()) {
                 web.goBack();
             } else {
                 finish();
             }
-        });
-        bar.addView(btnBack, new LinearLayout.LayoutParams(dp(44), dp(44)));
-
-        // Flexible spacer between Back button and right-hand action controls
-        View spacer = new View(this);
-        bar.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1.0f));
-
-        // 2. Reload / Refresh button (Icon only, no text)
-        ImageView btnReload = new ImageView(this);
-        btnReload.setImageResource(R.drawable.ic_restart);
-        btnReload.setColorFilter(Color.WHITE);
-        btnReload.setContentDescription("Refresh");
-        btnReload.setPadding(dp(11), dp(11), dp(11), dp(11));
-        btnReload.setClickable(true);
-        btnReload.setFocusable(true);
-        btnReload.setOnClickListener(v -> {
+        }, () -> {
             if (web != null) web.reload();
-        });
-        bar.addView(btnReload, new LinearLayout.LayoutParams(dp(44), dp(44)));
-
-        // 3. Open in external browser button (Icon only, no text)
-        ImageView btnExternal = new ImageView(this);
-        btnExternal.setImageResource(R.drawable.ic_open_in_browser);
-        btnExternal.setColorFilter(Color.WHITE);
-        btnExternal.setContentDescription("Open in Browser");
-        btnExternal.setPadding(dp(10), dp(10), dp(10), dp(10));
-        btnExternal.setClickable(true);
-        btnExternal.setFocusable(true);
-        btnExternal.setOnClickListener(v -> {
+        }, () -> {
             try {
                 String target = (web != null && web.getUrl() != null && !web.getUrl().isEmpty())
                         ? web.getUrl()
@@ -520,28 +431,15 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
                 Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(target));
                 startActivity(i);
             } catch (Exception ignored) {}
-        });
-        bar.addView(btnExternal, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        }, this::finish);
+    }
 
-        // 4. Dedicated Exit / Close button (Icon only, no text, instant finish())
-        ImageView btnExit = new ImageView(this);
-        btnExit.setImageResource(R.drawable.ic_close);
-        btnExit.setColorFilter(Color.WHITE);
-        btnExit.setContentDescription("Close");
-        btnExit.setPadding(dp(10), dp(10), dp(10), dp(10));
-        btnExit.setClickable(true);
-        btnExit.setFocusable(true);
-        btnExit.setOnClickListener(v -> finish());
-        bar.addView(btnExit, new LinearLayout.LayoutParams(dp(44), dp(44)));
-
-        wrapper.addView(bar, new LinearLayout.LayoutParams(-1, dp(44)));
-
-        // Hairline bottom border
-        View hairline = new View(this);
-        hairline.setBackgroundColor(COLOR_BORDER);
-        wrapper.addView(hairline, new LinearLayout.LayoutParams(-1, dp(1)));
-
-        return wrapper;
+    @Override
+    protected void onStart() {
+        super.onStart();
+        // Match the strip behind the status bar to the bar above the page
+        View content = findViewById(android.R.id.content);
+        if (content != null) content.setBackgroundColor(Color.parseColor("#101526"));
     }
 
     @Override
@@ -634,7 +532,4 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
         }
     }
 
-    private int dp(int value) {
-        return (int) (value * getResources().getDisplayMetrics().density);
-    }
 }

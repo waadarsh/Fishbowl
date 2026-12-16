@@ -518,7 +518,7 @@ public class JellyfinController {
                     return;
                 }
             }
-            if (!JellyfinBootstrapper.isInitialized(null)) {
+            if (!JellyfinBootstrapper.isInitialized(appContext)) {
                 synchronized (JellyfinController.this) {
                     if (currentState != State.INITIALIZING && currentState != State.STARTING) {
                         setStateLocked(State.UNINITIALIZED);

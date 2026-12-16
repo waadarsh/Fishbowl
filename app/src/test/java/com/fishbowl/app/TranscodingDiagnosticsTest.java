@@ -34,7 +34,14 @@ public class TranscodingDiagnosticsTest {
 
     private static List<String> fake(String behaviour) {
         String java = new File(System.getProperty("java.home"), "bin/java").getAbsolutePath();
-        return Arrays.asList(java, "-cp", System.getProperty("java.class.path"),
+        // Only the test classes: the whole test classpath is too long for a Windows command line
+        String classes;
+        try {
+            classes = new File(FakeFfmpeg.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getPath();
+        } catch (java.net.URISyntaxException e) {
+            throw new AssertionError(e);
+        }
+        return Arrays.asList(java, "-cp", classes,
                 FakeFfmpeg.class.getName(), behaviour);
     }
 

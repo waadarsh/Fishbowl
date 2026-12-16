@@ -36,4 +36,13 @@ public class ServerProgramsTest {
         ServerPrograms.link(usr, folder.newFolder("lib"), (t, l) -> linked.add(t));
         assertEquals(ServerPrograms.LINKS.length, linked.size());
     }
+
+    @Test
+    public void launcherScriptsUseUnixLineEndings() throws Exception {
+        for (String name : new String[] {"libffmpegsh.so", "libffprobesh.so"}) {
+            java.io.File script = new java.io.File("src/main/programs", name);
+            byte[] bytes = java.nio.file.Files.readAllBytes(script.toPath());
+            for (byte b : bytes) org.junit.Assert.assertNotEquals(name + " has a carriage return", 13, b);
+        }
+    }
 }

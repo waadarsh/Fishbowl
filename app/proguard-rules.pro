@@ -10,3 +10,6 @@
 -dontobfuscate
 #-renamesourcefileattribute SourceFile
 #-keepattributes SourceFile,LineNumberTable
+
+# Release builds shrink but do not optimise, as before the move to AGP 9
+-dontoptimize
