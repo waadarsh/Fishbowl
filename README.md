@@ -132,5 +132,5 @@ download or distribute any content. You are responsible for following the copyri
 
 ## AI assistance
 
-Pocketfin is developed with the help of AI tools (Claude). The Fishbowl code it started from was written
-with Google Antigravity and Gemini CLI. Changes are built, tested and tried on a physical phone.
+Pocketfin is developed with the help of AI tools, as was the Fishbowl code it started from.
+Changes are built, tested and tried on a physical phone.
