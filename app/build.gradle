@@ -162,6 +162,8 @@ android {
     packagingOptions {
         jniLibs {
             useLegacyPackaging true
+            // The server programs include two shell scripts, which cannot be stripped
+            keepDebugSymbols += ["**/libffmpeg.so", "**/libffprobe.so", "**/libffmpegsh.so", "**/libffprobesh.so"]
         }
     }
 
@@ -209,3 +211,32 @@ task downloadBootstraps() {
     }
 }
 
+// Programs the server starts must ship inside the APK (see ServerPrograms)
+def serverPrograms = layout.buildDirectory.dir("generated/serverPrograms")
+def prepareServerPrograms = tasks.register("prepareServerPrograms") {
+    def source = file("src/main/programs")
+    def launcher = file("src/main/native/dotnethost.c")
+    inputs.dir(source)
+    inputs.file(launcher)
+    outputs.dir(serverPrograms)
+    doLast {
+        def out = serverPrograms.get().dir("arm64-v8a").asFile
+        out.mkdirs()
+        copy {
+            from source
+            into out
+        }
+        def windows = System.getProperty("os.name").toLowerCase().contains("windows")
+        def host = windows ? "windows-x86_64" : System.getProperty("os.name").toLowerCase().contains("mac") ? "darwin-x86_64" : "linux-x86_64"
+        def clang = new File(android.ndkDirectory,
+                "toolchains/llvm/prebuilt/${host}/bin/aarch64-linux-android29-clang" + (windows ? ".cmd" : ""))
+        providers.exec {
+            commandLine clang.absolutePath, "-O2", "-fPIE", "-pie", "-Wl,-z,max-page-size=16384",
+                    launcher.absolutePath, "-o", new File(out, "libdotnethost.so").absolutePath, "-ldl"
+        }.result.get().assertNormalExitValue()
+    }
+}
+android.sourceSets.main.jniLibs.srcDir(serverPrograms)
+tasks.configureEach { task ->
+    if (task.name ==~ /merge.*(JniLibFolders|NativeLibs)/) task.dependsOn(prepareServerPrograms)
+}

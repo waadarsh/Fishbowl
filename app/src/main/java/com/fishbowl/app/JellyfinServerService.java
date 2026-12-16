@@ -417,13 +417,13 @@ public class JellyfinServerService extends Service implements JellyfinController
 
     private void promoteToForeground(Notification notification) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 try {
-                    int type = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK;
+                    int type = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE;
                     startForeground(NOTIFICATION_ID, notification, type);
                     return;
                 } catch (Throwable t) {
-                    Log.w(TAG, "startForeground with mediaPlayback type failed, falling back: " + t.getMessage());
+                    Log.w(TAG, "startForeground with specialUse type failed, falling back: " + t.getMessage());
                 }
             }
             startForeground(NOTIFICATION_ID, notification);

@@ -768,6 +768,12 @@ public class JellyfinController {
                     Thread.sleep(600);
                 } catch (InterruptedException ignored) {}
                 waitForPortRelease();
+                if (isHealthy()) {
+                    lastError = "Port 8096 is in use by another app. Stop its server first.";
+                    appendLogLocked("ERROR: " + lastError);
+                    setStateLocked(State.FAILED);
+                    return;
+                }
             }
 
             // Automatically terminate any orphaned zombie processes occupying media service ports
@@ -824,6 +830,7 @@ public class JellyfinController {
             JellyfinBootstrapper.ensureNativeLibrarySymlinks();
             JellyfinBootstrapper.deployAlignedWebp(ctx != null ? ctx : appContext);
             VideoChip.deploy(ctx != null ? ctx : appContext);
+            ServerPrograms.link(ctx != null ? ctx : appContext);
             TmdbHost.apply(TermuxConstants.TERMUX_PREFIX_DIR);
 
             File homeDir     = TermuxConstants.TERMUX_HOME_DIR;
@@ -847,9 +854,8 @@ public class JellyfinController {
             }
 
             // §2: Direct ProcessBuilder, no shell invocation, explicit arguments
-            ProcessBuilder pb = new ProcessBuilder(
-                    dotnetBin.getAbsolutePath(),
-                    jellyfinDll.getAbsolutePath(),
+            java.util.List<String> command = ServerPrograms.dotnet(ctx != null ? ctx : appContext, prefixDir, jellyfinDll);
+            java.util.Collections.addAll(command,
                     "--nonetchange",
                     "--ffmpeg", ffmpegBin.getAbsolutePath(),
                     "--datadir", dataDir.getAbsolutePath(),
@@ -857,6 +863,7 @@ public class JellyfinController {
                     "--cachedir", cacheDir.getAbsolutePath(),
                     "--logdir", logDir.getAbsolutePath()
             );
+            ProcessBuilder pb = new ProcessBuilder(command);
 
             // §2: Set required environment variables every time
             Map<String, String> env = pb.environment();

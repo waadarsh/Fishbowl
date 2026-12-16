@@ -48,15 +48,14 @@ public class VideoChipTest {
     }
 
     @Test
-    public void putsTheLauncherInFrontOfTheNewBinaries() throws IOException {
+    public void replacesTheLibrariesAndLeavesProgramsToTheApk() throws IOException {
         File prefix = bundle();
         File system = folder.newFolder("system");
         write(new File(system, "libEGL.so"), "system");
 
         deploy(prefix, system, path -> new ByteArrayInputStream(bytes("new " + path)));
 
-        assertEquals("new videochip/ffmpeg-launcher.sh", read(new File(prefix, "opt/jellyfin/bin/ffmpeg")));
-        assertEquals("new videochip/bin/ffmpeg", read(new File(prefix, "opt/jellyfin/bin/ffmpeg.bin")));
+        assertEquals("old ffmpeg", read(new File(prefix, "opt/jellyfin/bin/ffmpeg")));
         assertEquals("new videochip/lib/libavcodec.so.61.19.101",
                 read(new File(prefix, "opt/jellyfin/lib/libavcodec.so.61.19.101")));
         // only names Android also has are redirected to the system
@@ -69,13 +68,13 @@ public class VideoChipTest {
         File prefix = bundle();
 
         deploy(prefix, folder.newFolder("system"), path -> {
-            if (path.endsWith("ffmpeg-launcher.sh")) throw new IOException("missing");
+            if (path.endsWith("libavdevice.so.61.3.100")) throw new IOException("missing");
             return new ByteArrayInputStream(bytes("new " + path));
         });
 
         assertEquals("old ffmpeg", read(new File(prefix, "opt/jellyfin/bin/ffmpeg")));
         assertEquals("old codec", read(new File(prefix, "opt/jellyfin/lib/libavcodec.so.61.19.101")));
-        assertFalse(new File(prefix, "opt/jellyfin/bin/ffmpeg.bin").exists());
+        assertFalse(new File(prefix, "opt/jellyfin/lib/.libavcodec.so.61.19.101.tmp").exists());
     }
 
     @Test

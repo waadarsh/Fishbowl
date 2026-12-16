@@ -27,7 +27,7 @@ public final class VideoChip {
     private static final String ASSET_DIR = "videochip/";
     private static final String SWITCH_FILE = "opt/jellyfin/use-video-chip";
 
-    /** Asset name and place under opt/jellyfin. Order matters: the launchers go in last. */
+    /** Asset name and place under opt/jellyfin. The programs themselves are in the APK, see ServerPrograms. */
     static final String[][] FILES = {
             {"lib/libavutil.so.59.39.100", "lib/libavutil.so.59.39.100"},
             {"lib/libswresample.so.5.3.100", "lib/libswresample.so.5.3.100"},
@@ -37,10 +37,6 @@ public final class VideoChip {
             {"lib/libavformat.so.61.7.103", "lib/libavformat.so.61.7.103"},
             {"lib/libavfilter.so.10.5.100", "lib/libavfilter.so.10.5.100"},
             {"lib/libavdevice.so.61.3.100", "lib/libavdevice.so.61.3.100"},
-            {"bin/ffmpeg", "bin/ffmpeg.bin"},
-            {"bin/ffprobe", "bin/ffprobe.bin"},
-            {"ffprobe-launcher.sh", "bin/ffprobe"},
-            {"ffmpeg-launcher.sh", "bin/ffmpeg"},
     };
 
     interface AssetSource {
@@ -78,7 +74,6 @@ public final class VideoChip {
     /** Cheap when already done. Leaves a bundle with a different FFmpeg version alone. */
     static void deploy(AssetSource assets, File prefixDir, File systemLibDir, Linker linker) {
         File root = new File(prefixDir, "opt/jellyfin");
-        if (!new File(root, "bin/ffmpeg").exists()) return;
         if (!new File(root, "lib/libavcodec.so.61.19.101").exists()) return;
 
         // Write everything beside its target first, so a full disk cannot leave a half-done mix
