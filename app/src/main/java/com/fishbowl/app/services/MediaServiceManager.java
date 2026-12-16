@@ -420,7 +420,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 "jellyfin",
                 "Jellyfin Media Server",
                 "Media Server",
-                "12.4.0",
+                "12.3.0",
                 "High-performance media streaming, transcoding, and library engine.",
                 8096,
                 "/health",
@@ -694,14 +694,16 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             File targetLidarr = new File(lidarrDir, "fpcalc");
 
             byte[] assetBytes = null;
-            try (java.io.InputStream in = appContext.getAssets().open("fpcalc")) {
+            try (java.io.InputStream in = appContext.getAssets().open("fpcalc.sh")) {
                 java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
                 byte[] buf = new byte[8192];
                 int r;
                 while ((r = in.read(buf)) != -1) {
                     baos.write(buf, 0, r);
                 }
-                assetBytes = baos.toByteArray();
+                assetBytes = baos.toString("UTF-8")
+                        .replace("@PREFIX@", prefix.getAbsolutePath())
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8);
             } catch (Throwable t) {
                 Log.w(TAG, "Could not read fpcalc asset: " + t.getMessage());
             }
@@ -1200,6 +1202,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 env.put("DOTNET_ROOT", new File(prefix, "lib/dotnet").getAbsolutePath());
                 env.put("DOTNET_ROLL_FORWARD", "Major");
                 env.put("TMPDIR", tmpDir.getAbsolutePath());
+                com.fishbowl.app.JellyfinBootstrapper.addPathFix(appContext, env);
                 if ("bazarr".equalsIgnoreCase(id)) {
                     File customLibs = new File(home, "services/bazarr/custom_libs");
                     File libs = new File(home, "services/bazarr/libs");

@@ -786,8 +786,8 @@ public final class UpdateManager {
 
     public java.util.List<ServiceVersionInfo> getUniversalServiceVersionMatrix() {
         java.util.List<ServiceVersionInfo> list = new java.util.ArrayList<>();
-        list.add(new ServiceVersionInfo("jellyfin", "Jellyfin Server", "12.4.0", "12.4.0", false,
-                "Official release v12.4.0 active (.NET 10.0.14 ARM64 maintenance update & security patches). Minimum requirements: Android API 24+, ARM64 (aarch64), .NET 10 LTS, FFmpeg 7.x, 1GB free storage. Verified 100% compatible with Pocketfin runtime."));
+        list.add(new ServiceVersionInfo("jellyfin", "Jellyfin Server", "12.3.0", "12.3.0", false,
+                "Bundled Jellyfin server (.NET 10 ARM64, FFmpeg 7.x)."));
         list.add(new ServiceVersionInfo("radarr", "Radarr", "6.4.4", "6.4.4", false,
                 "Current release up to date (.NET 10 ARM64 Bionic runtime ready)."));
         list.add(new ServiceVersionInfo("sonarr", "Sonarr", "4.0.13", "4.0.13", false,
@@ -838,8 +838,8 @@ public final class UpdateManager {
         }
     }
 
-    public JellyfinCompatibilityReport checkJellyfin124Compatibility(Context context) {
-        String targetVer = "12.4.0";
+    public JellyfinCompatibilityReport checkJellyfinCompatibility(Context context) {
+        String targetVer = "12.3.0";
         String arch = System.getProperty("os.arch", "unknown");
         boolean isArm64 = false;
         for (String abi : android.os.Build.SUPPORTED_ABIS) {

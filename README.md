@@ -17,14 +17,14 @@ Keep the key outside git.
 <h1 align="center">Pocketfin</h1>
 
 <p align="center">
-  <b>Standalone Jellyfin Server 12.4.0 Host & Companion Automation Suite for Android ARM64</b><br>
+  <b>Standalone Jellyfin Server 12.3.0 Host & Companion Automation Suite for Android ARM64</b><br>
   <i>Native POSIX execution on Android Bionic libc without containers, root, or virtualization.</i>
 </p>
 
 <p align="center">
   <a href="https://github.com/Suz41/Fishbowl/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/Suz41/Fishbowl/build.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="Build Status" /></a>
   <a href="https://github.com/Suz41/Fishbowl/releases/tag/v1.4.10-beta.2"><img src="https://img.shields.io/badge/Release-v1.4.10--beta.2-00A4DC?style=flat-square" alt="Latest Release" /></a>
-  <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin%20Core-12.4.0-9B59B6?style=flat-square&logo=jellyfin&logoColor=white" alt="Jellyfin" /></a>
+  <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin%20Core-12.3.0-9B59B6?style=flat-square&logo=jellyfin&logoColor=white" alt="Jellyfin" /></a>
   <a href="https://dotnet.microsoft.com"><img src="https://img.shields.io/badge/.NET-10.0%20ARM64-512BD4?style=flat-square&logo=dotnet&logoColor=white" alt=".NET" /></a>
   <a href="https://android.com"><img src="https://img.shields.io/badge/Platform-Android%20ARM64-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL%20v3.0-F1C40F?style=flat-square" alt="License" /></a>
@@ -34,7 +34,7 @@ Keep the key outside git.
 
 ## Overview
 
-Fishbowl hosts Jellyfin Server 12.4.0 directly on ARM64 Android hardware using Microsoft .NET 10.0 and Android Bionic libc. It provides an unprivileged, offline-first media server environment alongside automated companion daemons, hardware diagnostics, and crash-resilient storage management.
+Fishbowl hosts Jellyfin Server 12.3.0 directly on ARM64 Android hardware using Microsoft .NET 10.0 and Android Bionic libc. It provides an unprivileged, offline-first media server environment alongside automated companion daemons, hardware diagnostics, and crash-resilient storage management.
 
 - **Unprivileged Execution:** Runs entirely in standard user space without requiring root or unlocked bootloaders.
 - **Native .NET 10 Engine:** Optimized ARM64 JIT compilation tailored for Android Bionic runtime environments.

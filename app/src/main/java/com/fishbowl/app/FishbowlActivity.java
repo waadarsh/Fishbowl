@@ -885,7 +885,7 @@ public final class FishbowlActivity extends AppCompatActivity
         header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
 
         TextView verBadge = new TextView(this);
-        verBadge.setText("v" + com.termux.BuildConfig.VERSION_NAME + " • JF v12.4.0");
+        verBadge.setText("v" + com.termux.BuildConfig.VERSION_NAME + " • JF v12.3.0");
         verBadge.setTextSize(10);
         verBadge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         verBadge.setTextColor(Color.parseColor("#71717A"));
@@ -1152,7 +1152,7 @@ public final class FishbowlActivity extends AppCompatActivity
         row1.setTag("setup_step_1");
         progressCard.addView(row1);
 
-        TextView row2 = createSetupCheckItem("2. Extracting Pocketfin & Jellyfin Core 12.4.0 ARM64 runtime");
+        TextView row2 = createSetupCheckItem("2. Extracting Pocketfin & Jellyfin Core 12.3.0 ARM64 runtime");
         row2.setTag("setup_step_2");
         progressCard.addView(row2);
 
@@ -1568,7 +1568,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
             // Update stage rows
             updateSetupStageItem("setup_step_1", "1. Recombining split package archives (asset chunks)", pct >= 35 || initialized, pct > 0 && pct < 35);
-            updateSetupStageItem("setup_step_2", "2. Extracting Pocketfin & Jellyfin Core 12.4.0 ARM64 runtime", pct >= 65 || initialized, pct >= 35 && pct < 65);
+            updateSetupStageItem("setup_step_2", "2. Extracting Pocketfin & Jellyfin Core 12.3.0 ARM64 runtime", pct >= 65 || initialized, pct >= 35 && pct < 65);
             updateSetupStageItem("setup_step_3", "3. Unpacking Microsoft .NET 10 & FFmpeg 7.1.4 transcoder", pct >= 88 || initialized, pct >= 65 && pct < 88);
             updateSetupStageItem("setup_step_4", "4. Configuring POSIX permissions & system libraries", pct >= 95 || initialized, pct >= 88 && pct < 95);
             updateSetupStageItem("setup_step_5", "5. Verifying server binaries & service readiness", initialized || pct == 100, pct >= 95 && !initialized);
@@ -9938,7 +9938,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
         TextView badge = new TextView(this);
         if ("jellyfin".equalsIgnoreCase(svc.serviceId)) {
-            badge.setText("[v12.4 COMPATIBLE]");
+            badge.setText("[v12.3 COMPATIBLE]");
             badge.setTextColor(Color.parseColor("#38BDF8"));
             badge.setBackground(createBorderedRoundedDrawable(Color.parseColor("#0C2333"), Color.parseColor("#0369A1"), dp(1), dp(6)));
         } else if (svc.updateAvailable) {
@@ -9959,7 +9959,7 @@ public final class FishbowlActivity extends AppCompatActivity
             row.setClickable(true);
             row.setFocusable(true);
             row.setOnClickListener(v -> {
-                UpdateManager.JellyfinCompatibilityReport report = UpdateManager.getInstance(this).checkJellyfin124Compatibility(this);
+                UpdateManager.JellyfinCompatibilityReport report = UpdateManager.getInstance(this).checkJellyfinCompatibility(this);
                 TextView tv = new TextView(this);
                 tv.setText(report.summary);
                 tv.setTextSize(11.5f);
@@ -9967,7 +9967,7 @@ public final class FishbowlActivity extends AppCompatActivity
                 tv.setTextColor(Color.parseColor("#E4E4E7"));
                 tv.setLineSpacing(dp(3), 1.2f);
                 tv.setPadding(0, dp(4), 0, dp(8));
-                showOledDialog("JELLYFIN v12.4 COMPATIBILITY",
+                showOledDialog("JELLYFIN v12.3 COMPATIBILITY",
                         "System Requirements & Architecture Verification",
                         tv,
                         "OK", getAccentColor(), null, null, null);
@@ -10770,7 +10770,7 @@ public final class FishbowlActivity extends AppCompatActivity
         archHeading.setPadding(0, dp(6), 0, dp(6));
         content.addView(archHeading);
 
-        content.addView(buildSpecRow("Jellyfin Server Core", "v12.4.0 (.NET 10 ARM64)"));
+        content.addView(buildSpecRow("Jellyfin Server Core", "v12.3.0 (.NET 10 ARM64)"));
         content.addView(createSettingsDivider());
         content.addView(buildSpecRow("Microsoft .NET Runtime", "v10.0.12 Linux Bionic"));
         content.addView(createSettingsDivider());
@@ -11052,7 +11052,7 @@ public final class FishbowlActivity extends AppCompatActivity
         LinearLayout specSummary = new LinearLayout(this);
         specSummary.setOrientation(LinearLayout.VERTICAL);
         specSummary.setPadding(0, dp(6), 0, dp(8));
-        specSummary.addView(buildSpecRow("Jellyfin Server Core", "v12.4.0 (.NET 10 ARM64)"));
+        specSummary.addView(buildSpecRow("Jellyfin Server Core", "v12.3.0 (.NET 10 ARM64)"));
         specSummary.addView(buildSpecRow("Microsoft .NET Runtime", "v10.0.12 Linux Bionic"));
         specSummary.addView(buildSpecRow("FFmpeg Transcoder", "v7.1.4-Jellyfin ARM64"));
         specSummary.addView(buildSpecRow("Database Driver", "SQLite3 (Local)"));
@@ -11825,7 +11825,7 @@ public final class FishbowlActivity extends AppCompatActivity
         StringBuilder diag = new StringBuilder();
         diag.append("Pocketfin Jellyfin Diagnostic Report\n");
         diag.append("App Version: ").append(com.termux.BuildConfig.VERSION_NAME).append(" (Build ").append(com.termux.BuildConfig.VERSION_CODE).append(")\n");
-        diag.append("Jellyfin Core: 12.4.0 ARM64\n");
+        diag.append("Jellyfin Core: 12.3.0 ARM64\n");
         diag.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
         diag.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
         if (controller != null) {
@@ -12144,7 +12144,7 @@ public final class FishbowlActivity extends AppCompatActivity
             runtimeStatusText.setTextColor(Color.parseColor("#FFD54F"));
         } else if (initialized) {
             sb.append("STATUS: INSTALLED & VERIFIED\n");
-            sb.append("- Pocketfin & Jellyfin Core 12.4.0\n");
+            sb.append("- Pocketfin & Jellyfin Core 12.3.0\n");
             sb.append("- Microsoft .NET 10.0.12 Runtime Engine\n");
             sb.append("- FFmpeg 7.1.4-Jellyfin Transcoder\n");
             sb.append("- OpenSSL & SQLite3 System Libraries\n");
@@ -12229,7 +12229,7 @@ public final class FishbowlActivity extends AppCompatActivity
         }
 
         updateSetupStageItem("setup_step_1", "1. Recombining split package archives (asset chunks)", percent >= 35, percent > 0 && percent < 35);
-        updateSetupStageItem("setup_step_2", "2. Extracting Pocketfin & Jellyfin Core 12.4.0 ARM64 runtime", percent >= 65, percent >= 35 && percent < 65);
+        updateSetupStageItem("setup_step_2", "2. Extracting Pocketfin & Jellyfin Core 12.3.0 ARM64 runtime", percent >= 65, percent >= 35 && percent < 65);
         updateSetupStageItem("setup_step_3", "3. Unpacking Microsoft .NET 10 & FFmpeg 7.1.4 transcoder", percent >= 88, percent >= 65 && percent < 88);
         updateSetupStageItem("setup_step_4", "4. Configuring POSIX permissions & system libraries", percent >= 95, percent >= 88 && percent < 95);
         updateSetupStageItem("setup_step_5", "5. Verifying server binaries & service readiness", percent >= 100, percent >= 95 && percent < 100);

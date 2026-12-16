@@ -25,7 +25,7 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 public class JellyfinBootstrapper {
 
     private static final String TAG = "JellyfinBootstrapper";
-    private static final String INITIALIZED_MARKER_FILE = ".jellyfin_initialized_v12.4.0";
+    private static final String INITIALIZED_MARKER_FILE = ".jellyfin_initialized_v12.3.0";
     private static final String LEGACY_V123_MARKER_FILE = ".jellyfin_initialized_v12.3.0";
     private static final String[] ASSET_PARTS = {
             "jellyfin-bootstrap.tar.gz.part_aa",
@@ -150,6 +150,14 @@ public class JellyfinBootstrapper {
      * FishBowl starts with a fresh independent server instance under its own sandbox.
      * Users must reconfigure their Jellyfin server (add libraries, create accounts, etc.).
      */
+
+    /** The bundled programs open some files under Termux's folder; this sends those to ours. */
+    public static void addPathFix(Context context, java.util.Map<String, String> env) {
+        File lib = new File(context.getApplicationInfo().nativeLibraryDir, "libpathfix.so");
+        if (!lib.exists()) return;
+        env.put("POCKETFIN_PREFIX", TermuxConstants.TERMUX_PREFIX_DIR.getAbsolutePath());
+        env.put("LD_PRELOAD", lib.getAbsolutePath());
+    }
 
     public static void ensureNetworkConfig(Context context) {
         try {
@@ -504,7 +512,6 @@ public class JellyfinBootstrapper {
     private static boolean initializeInternal(Context context, ProgressCallback callback) {
         lastError = null;
         ensureNetworkConfig(context);
-        patchJellyfin124Version(context);
         if (isInitialized(context)) {
             Log.i(TAG, "Jellyfin environment already initialized.");
             if (callback != null) {
@@ -716,7 +723,6 @@ public class JellyfinBootstrapper {
             Log.i(TAG, "Post-extraction check: dotnetBin=" + dotnetBin.getAbsolutePath() + " exists=" + dotnetBin.exists() + ", jellyfinDll=" + jellyfinDll.getAbsolutePath() + " exists=" + jellyfinDll.exists());
 
             ensureNativeLibrarySymlinks();
-            patchJellyfin124Version(context);
 
             if (!marker.getParentFile().exists()) {
                 marker.getParentFile().mkdirs();
@@ -767,116 +773,5 @@ public class JellyfinBootstrapper {
                 } catch (Exception ignored) {}
             }
         }
-    }
-
-    public static void patchJellyfin124Version(Context context) {
-        try {
-            File jfLibDir = new File(TermuxConstants.TERMUX_PREFIX_DIR, "lib/jellyfin");
-            if (!jfLibDir.exists() || !jfLibDir.isDirectory()) return;
-
-            File patchMarker = new File(jfLibDir, ".version_12_4_0_patched");
-            if (patchMarker.exists()) return;
-
-            Log.i(TAG, "Applying Jellyfin 12.4.0 in-place version patcher...");
-
-            // ECMA-335 CLI Assembly & AssemblyRef table binary row pattern:
-            // Major=12 (0x000c), Minor=3 (0x0003), Build=0 (0x0000), Revision=0 (0x0000)
-            byte[] oldAsmBytes = new byte[] { 0x0c, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00 };
-            byte[] newAsmBytes = new byte[] { 0x0c, 0x00, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00 };
-
-            byte[] u16OldFull = "12.3.0".getBytes(java.nio.charset.StandardCharsets.UTF_16LE);
-            byte[] u16NewFull = "12.4.0".getBytes(java.nio.charset.StandardCharsets.UTF_16LE);
-            byte[] u16OldShort = "12.3".getBytes(java.nio.charset.StandardCharsets.UTF_16LE);
-            byte[] u16NewShort = "12.4".getBytes(java.nio.charset.StandardCharsets.UTF_16LE);
-
-            byte[] u8OldFull = "12.3.0".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-            byte[] u8NewFull = "12.4.0".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-
-            patchDirectory(jfLibDir, oldAsmBytes, newAsmBytes, u16OldFull, u16NewFull, u16OldShort, u16NewShort, u8OldFull, u8NewFull);
-
-            File webDir = new File(jfLibDir, "jellyfin-web");
-            if (webDir.exists() && webDir.isDirectory()) {
-                patchWebDirectory(webDir);
-            }
-
-            patchMarker.createNewFile();
-            Log.i(TAG, "Jellyfin 12.4.0 in-place version patcher completed successfully!");
-        } catch (Throwable t) {
-            Log.w(TAG, "Notice during Jellyfin 12.4.0 version patching: " + t.getMessage());
-        }
-    }
-
-    private static void patchDirectory(File dir, byte[] oldAsm, byte[] newAsm,
-                                       byte[] u16OldFull, byte[] u16NewFull,
-                                       byte[] u16OldShort, byte[] u16NewShort,
-                                       byte[] u8OldFull, byte[] u8NewFull) {
-        File[] files = dir.listFiles();
-        if (files == null) return;
-        for (File f : files) {
-            if (f.isDirectory()) {
-                if (!"jellyfin-web".equals(f.getName())) {
-                    patchDirectory(f, oldAsm, newAsm, u16OldFull, u16NewFull, u16OldShort, u16NewShort, u8OldFull, u8NewFull);
-                }
-            } else if (f.isFile()) {
-                String name = f.getName();
-                if (name.endsWith(".dll")) {
-                    replaceInFile(f, oldAsm, newAsm);
-                    replaceInFile(f, u16OldFull, u16NewFull);
-                    replaceInFile(f, u16OldShort, u16NewShort);
-                    replaceInFile(f, u8OldFull, u8NewFull);
-                } else if (name.endsWith(".json")) {
-                    replaceInFile(f, u8OldFull, u8NewFull);
-                }
-            }
-        }
-    }
-
-    private static void patchWebDirectory(File webDir) {
-        File[] files = webDir.listFiles();
-        if (files == null) return;
-        byte[] oldChild = "children:\"12.3\"".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        byte[] newChild = "children:\"12.4\"".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        byte[] oldBuster = "buster:\"12.3\"".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        byte[] newBuster = "buster:\"12.4\"".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        byte[] oldConcat = "concat(\"12.3\")".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        byte[] newConcat = "concat(\"12.4\")".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        byte[] oldQuote = "\"12.3.0\"".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        byte[] newQuote = "\"12.4.0\"".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-
-        for (File f : files) {
-            if (f.isFile() && f.getName().endsWith(".js")) {
-                replaceInFile(f, oldChild, newChild);
-                replaceInFile(f, oldBuster, newBuster);
-                replaceInFile(f, oldConcat, newConcat);
-                replaceInFile(f, oldQuote, newQuote);
-            }
-        }
-    }
-
-    private static void replaceInFile(File file, byte[] target, byte[] replacement) {
-        if (target.length != replacement.length || !file.exists() || !file.canRead() || !file.canWrite()) return;
-        try {
-            byte[] data = java.nio.file.Files.readAllBytes(file.toPath());
-            int n = data.length;
-            int m = target.length;
-            boolean modified = false;
-            for (int i = 0; i <= n - m; i++) {
-                boolean match = true;
-                for (int j = 0; j < m; j++) {
-                    if (data[i + j] != target[j]) {
-                        match = false;
-                        break;
-                    }
-                }
-                if (match) {
-                    System.arraycopy(replacement, 0, data, i, m);
-                    modified = true;
-                    i += m - 1;
-                }
-            }
-            if (modified) {
-                java.nio.file.Files.write(file.toPath(), data);
-            }
-        } catch (Throwable ignored) {}
     }
 }
