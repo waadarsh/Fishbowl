@@ -788,22 +788,6 @@ public final class UpdateManager {
         java.util.List<ServiceVersionInfo> list = new java.util.ArrayList<>();
         list.add(new ServiceVersionInfo("jellyfin", "Jellyfin Server", "12.3.0", "12.3.0", false,
                 "Bundled Jellyfin server (.NET 10 ARM64, FFmpeg 7.x)."));
-        list.add(new ServiceVersionInfo("radarr", "Radarr", "6.4.4", "6.4.4", false,
-                "Current release up to date (.NET 10 ARM64 Bionic runtime ready)."));
-        list.add(new ServiceVersionInfo("sonarr", "Sonarr", "4.0.13", "4.0.13", false,
-                "Current release up to date (.NET 10 ARM64)."));
-        list.add(new ServiceVersionInfo("prowlarr", "Prowlarr", "1.31.2", "1.31.2", false,
-                "Current release up to date (.NET 10 ARM64)."));
-        list.add(new ServiceVersionInfo("jackett", "Jackett Indexer Proxy", "0.24.2932", "0.24.2932", false,
-                "Current release up to date (.NET 10 ARM64 Torznab multi-tracker provider)."));
-        list.add(new ServiceVersionInfo("transmission", "Transmission", "4.1.4", "4.1.4", false,
-                "Active native BitTorrent client v4.1.4 up to date."));
-        list.add(new ServiceVersionInfo("seerr", "Seerr Discovery", "2.2.0", "2.2.0", false,
-                "Node.js 22 LTS runtime request engine active."));
-        list.add(new ServiceVersionInfo("bazarr", "Bazarr", "1.4.3", "1.4.3", false,
-                "Python 3.12 Bionic runtime supervisor active."));
-        list.add(new ServiceVersionInfo("lidarr", "Lidarr", "2.8.2", "2.8.2", false,
-                "Current release up to date (.NET 10 ARM64)."));
         return list;
     }
 

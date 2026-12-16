@@ -15,9 +15,6 @@ import android.util.Log;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
-import com.fishbowl.app.model.ManagedService;
-import com.fishbowl.app.model.ServiceState;
-import com.fishbowl.app.services.MediaServiceManager;
 import com.termux.R;
 
 import java.net.Inet4Address;
@@ -37,7 +34,7 @@ import java.util.Set;
  * Sonarr, Prowlarr, Seerr) is running or active.
  * Activity does not own service lifetime.
  */
-public class JellyfinServerService extends Service implements JellyfinController.Listener, MediaServiceManager.ServiceListener {
+public class JellyfinServerService extends Service implements JellyfinController.Listener {
 
     private static final String TAG              = "JellyfinServerService";
     public  static final String ACTION_START          = "com.fishbowl.app.START";
@@ -54,7 +51,6 @@ public class JellyfinServerService extends Service implements JellyfinController
     private static final int    NOTIFICATION_ID       = 1001;
 
     private JellyfinController controller;
-    private MediaServiceManager serviceManager;
     private PowerManager.WakeLock wakeLock;
     private android.net.wifi.WifiManager.MulticastLock multicastLock;
     private final android.os.Handler lockHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -94,10 +90,6 @@ public class JellyfinServerService extends Service implements JellyfinController
         controller = JellyfinController.getInstance();
         controller.setContext(getApplicationContext());
         controller.addListener(this);
-        serviceManager = MediaServiceManager.getInstance(this);
-        if (serviceManager != null) {
-            serviceManager.addListener(this);
-        }
         acquireLocks();
         PasswordResetManager.getInstance(getApplicationContext()).startMonitoring();
         promoteToForeground(buildNotification("Jellyfin Server", "Starting...", false));
@@ -109,9 +101,7 @@ public class JellyfinServerService extends Service implements JellyfinController
             String action = intent.getAction();
             if (ACTION_START_JELLYFIN.equals(action) || ACTION_START.equals(action)) {
                 Log.i(TAG, "Service received START_JELLYFIN - launching Jellyfin server only");
-                if (serviceManager != null) {
-                    serviceManager.recordServiceActive("jellyfin", true);
-                }
+                setStackActivePref(true);
                 hasStarted = true;
                 acquireLocks();
                 promoteToForeground(buildNotification("Jellyfin Server", "Starting...", false));
@@ -119,84 +109,30 @@ public class JellyfinServerService extends Service implements JellyfinController
                 updateNotificationState();
             } else if (ACTION_STOP_JELLYFIN.equals(action)) {
                 Log.i(TAG, "Service received STOP_JELLYFIN - stopping Jellyfin server only");
-                if (serviceManager != null) {
-                    serviceManager.recordServiceActive("jellyfin", false);
-                }
+                setStackActivePref(false);
                 controller.stop();
                 updateNotificationState();
-            } else if (ACTION_START_ALL.equals(action)) {
-                Log.i(TAG, "Service received START_ALL - launching all media stack services");
-                setStackActivePref(true);
-                hasStarted = true;
-                acquireLocks();
-                promoteToForeground(buildNotification("Jellyfin Server", "Starting services...", false));
-                if (serviceManager != null) {
-                    serviceManager.startAllServices();
-                } else {
-                    controller.start(getApplicationContext());
-                }
-                updateNotificationState();
             } else if (ACTION_STOP_ALL.equals(action) || ACTION_STOP.equals(action)) {
-                Log.i(TAG, "Service received STOP_ALL - stopping all media stack services");
+                Log.i(TAG, "Service received STOP - stopping the server");
                 setStackActivePref(false);
-                if (serviceManager != null) {
-                    serviceManager.clearPersistedActiveServices();
-                }
                 hasStarted = false;
                 releaseLocks();
-                if (serviceManager != null) {
-                    serviceManager.stopAllServices();
-                }
                 controller.stop();
                 updateNotificationState();
                 stopSelf();
-            } else if (ACTION_RESTART_ALL.equals(action)) {
-                Log.i(TAG, "Service received RESTART_ALL - restarting all media stack services");
-                hasStarted = true;
-                acquireLocks();
-                promoteToForeground(buildNotification("Pocketfin Stack", "Restarting services...", false));
-                if (serviceManager != null) {
-                    serviceManager.stopAllServices();
-                }
-                controller.stop();
-                updateNotificationState();
-                lockHandler.postDelayed(() -> {
-                    if (serviceManager != null) {
-                        serviceManager.startAllServices();
-                    } else {
-                        controller.start(getApplicationContext());
-                    }
-                    updateNotificationState();
-                }, 1500);
             } else if (ACTION_TOGGLE_SERVICE.equals(action)) {
                 String serviceId = intent.getStringExtra(EXTRA_SERVICE_ID);
                 Log.i(TAG, "Service received TOGGLE_SERVICE for: " + serviceId);
                 if ("jellyfin".equalsIgnoreCase(serviceId)) {
                     if (controller.getState() == JellyfinController.State.RUNNING) {
                         Log.i(TAG, "Stopping Jellyfin via service toggle");
-                        if (serviceManager != null) serviceManager.recordServiceActive("jellyfin", false);
                         controller.stop();
                     } else {
                         Log.i(TAG, "Starting Jellyfin via service toggle");
                         hasStarted = true;
                         acquireLocks();
                         promoteToForeground(buildNotification("Jellyfin Server", "Starting...", false));
-                        if (serviceManager != null) serviceManager.recordServiceActive("jellyfin", true);
                         controller.start(getApplicationContext());
-                    }
-                } else if (serviceManager != null && serviceId != null) {
-                    com.fishbowl.app.model.ManagedService ms = serviceManager.getService(serviceId);
-                    if (ms != null) {
-                        if (ms.isRunning()) {
-                            Log.i(TAG, "Stopping companion service via toggle: " + serviceId);
-                            serviceManager.stopService(serviceId);
-                        } else {
-                            Log.i(TAG, "Starting companion service via toggle: " + serviceId);
-                            hasStarted = true;
-                            acquireLocks();
-                            promoteToForeground(buildNotification("Pocketfin Services", "Starting " + ms.getDisplayName() + "...", false));
-                            serviceManager.startServiceByUser(serviceId);
-                        }
                     }
                 }
                 updateNotificationState();
@@ -207,18 +143,14 @@ public class JellyfinServerService extends Service implements JellyfinController
             }
         } else {
             // Intent is null: Restarted by Android OS after Low Memory Killer (START_STICKY)
-            Set<String> activeServices = serviceManager != null ? serviceManager.getPersistedActiveServices() : Collections.emptySet();
-            boolean wasActive = !activeServices.isEmpty() || isStackActivePref();
-            Log.i(TAG, "JellyfinServerService restarted by Android OS after LMK (intent=null, activeServices=" + activeServices + ", wasActive=" + wasActive + ")");
+            boolean wasActive = isStackActivePref();
+            Log.i(TAG, "JellyfinServerService restarted by Android OS (wasActive=" + wasActive + ")");
             if (wasActive) {
                 // LMK Revival: Fast background cold-start of server & auto-revival of all previously active services
                 hasStarted = true;
                 acquireLocks();
                 promoteToForeground(buildNotification("Jellyfin Server", "Recovering...", false));
                 controller.start(getApplicationContext());
-                if (serviceManager != null && serviceManager.isCompanionAutoStartEnabled()) {
-                    serviceManager.autoRevivePersistedServices(getApplicationContext());
-                }
                 updateNotificationState();
             } else {
                 // User previously stopped services; dismiss any transient notification
@@ -245,9 +177,6 @@ public class JellyfinServerService extends Service implements JellyfinController
     @Override
     public void onDestroy() {
         controller.removeListener(this);
-        if (serviceManager != null) {
-            serviceManager.removeListener(this);
-        }
         PasswordResetManager.getInstance(getApplicationContext()).stopMonitoring();
         releaseLocks();
         try {
@@ -287,28 +216,12 @@ public class JellyfinServerService extends Service implements JellyfinController
         updateNotificationState();
     }
 
-    @Override
-    public void onServiceStateChanged(String serviceId, ServiceState state) {
-        updateNotificationState();
-    }
-
     private void updateNotificationState() {
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             JellyfinController.State jfState = controller != null ? controller.getState() : JellyfinController.State.STOPPED;
             boolean jfRunning = (jfState == JellyfinController.State.RUNNING);
             List<String> activeCompanions = new ArrayList<>();
             List<String> pendingCompanions = new ArrayList<>(); // starting or waiting to restart
-
-            if (serviceManager != null) {
-                for (ManagedService ms : serviceManager.getAllServices()) {
-                    if (ms.getManifest().isCore()) continue;
-                    if (ms.isRunning()) {
-                        activeCompanions.add(ms.getDisplayName());
-                    } else if (ms.needsForegroundService()) {
-                        pendingCompanions.add(ms.getDisplayName());
-                    }
-                }
-            }
 
             boolean isInitializing = (jfState == JellyfinController.State.INITIALIZING);
             boolean isStarting = (jfState == JellyfinController.State.STARTING || isInitializing);
@@ -381,7 +294,6 @@ public class JellyfinServerService extends Service implements JellyfinController
                 Notification notification = buildNotification(title, shortText, expandedText, subText, iconRes, jfRunning, anyRunning, isInitializing, isFailed);
                 promoteToForeground(notification);
                 com.fishbowl.app.widget.FishbowlWidgetProvider.updateAllWidgets(getApplicationContext());
-                com.fishbowl.app.widget.FishbowlServicesWidgetProvider.updateAllWidgets(getApplicationContext());
             } else if (isFailed && hasStarted) {
                 // Failure occurred - report real error instead of leaving "Starting..." or stopping silently
                 serviceStartTimeMs = 0;
@@ -391,14 +303,12 @@ public class JellyfinServerService extends Service implements JellyfinController
                 Notification failNotif = buildNotification(title, err, err, "Error", R.drawable.ic_notification_jellyfin, false, false, false, true);
                 promoteToForeground(failNotif);
                 com.fishbowl.app.widget.FishbowlWidgetProvider.updateAllWidgets(getApplicationContext());
-                com.fishbowl.app.widget.FishbowlServicesWidgetProvider.updateAllWidgets(getApplicationContext());
             } else if (hasStarted) {
                 // Fully stopped cleanly after having been active
                 serviceStartTimeMs = 0;
                 hasStarted = false;
                 releaseLocks();
                 com.fishbowl.app.widget.FishbowlWidgetProvider.updateAllWidgets(getApplicationContext());
-                com.fishbowl.app.widget.FishbowlServicesWidgetProvider.updateAllWidgets(getApplicationContext());
                 try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                         stopForeground(STOP_FOREGROUND_REMOVE);

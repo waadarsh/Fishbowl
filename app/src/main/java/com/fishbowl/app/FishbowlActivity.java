@@ -94,10 +94,6 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.termux.R;
 import com.termux.shared.termux.TermuxConstants;
 
-import com.fishbowl.app.model.ManagedService;
-import com.fishbowl.app.model.ServiceManifest;
-import com.fishbowl.app.model.ServiceState;
-import com.fishbowl.app.services.MediaServiceManager;
 
 import android.util.Log;
 import java.io.BufferedInputStream;
@@ -340,7 +336,6 @@ public final class FishbowlActivity extends AppCompatActivity
         @Override
         public void run() {
             if (activeTab == 1 && !isFinishing() && (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN_MR1 || !isDestroyed())) {
-                refreshDownloadCenter();
                 long delay = hasActiveDownloads ? 1500L : 3500L;
                 downloadAutoRefreshHandler.postDelayed(this, delay);
             }
@@ -465,7 +460,6 @@ public final class FishbowlActivity extends AppCompatActivity
             android.system.Os.chmod(getApplicationInfo().dataDir, 0700);
         } catch (Throwable ignored) {}
 
-
         // Request Android 13+ Notification Permission if needed (non-blocking)
         requestNotificationPermissionIfNeeded();
 
@@ -481,8 +475,6 @@ public final class FishbowlActivity extends AppCompatActivity
         PasswordResetManager.registerListener(passwordResetListener);
 
         setContentView(buildMainPixelShell());
-        // Initialize native Chromium in-app Cloudflare solver (headless WebView on port 8191)
-        com.fishbowl.app.services.NativeFlareSolver.getInstance().init(this);
         setupSystemBarsAndInsets();
         setupNetworkMonitor();
         registerUsbReceiver();
@@ -501,7 +493,6 @@ public final class FishbowlActivity extends AppCompatActivity
         } else {
             triggerAutoStartOnAppLaunchIfEnabled();
         }
-        handleControlIntent(getIntent());
     }
 
     private void triggerAutoStartOnAppLaunchIfEnabled() {
@@ -529,55 +520,10 @@ public final class FishbowlActivity extends AppCompatActivity
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        handleControlIntent(intent);
         if (intent != null && Intent.ACTION_MAIN.equals(intent.getAction()) && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
             triggerAutoStartOnAppLaunchIfEnabled();
         }
     }
-
-    private void handleControlIntent(Intent intent) {
-        if (intent == null) return;
-        String action = intent.getAction();
-        if ("com.fishbowl.app.ACTION_START_SERVICE".equals(action)) {
-            String svcId = intent.getStringExtra("service_id");
-            if (svcId != null) {
-                MediaServiceManager.getInstance(this).startServiceByUser(svcId);
-            }
-        } else if ("com.fishbowl.app.ACTION_START_ALL_SERVICES".equals(action)) {
-            MediaServiceManager.getInstance(this).startAllServices();
-        } else if ("com.fishbowl.app.ACTION_STOP_ALL_SERVICES".equals(action)) {
-            MediaServiceManager.getInstance(this).stopAllServices();
-            controller.stop();
-            triggerServerAction(JellyfinServerService.ACTION_STOP);
-        } else if ("com.fishbowl.app.ACTION_STOP_SERVICE".equals(action)) {
-            String svcId = intent.getStringExtra("service_id");
-            if (svcId != null) {
-                MediaServiceManager.getInstance(this).stopService(svcId);
-            }
-        }
-    }
-
-    private final android.os.Handler serviceUiThrottleHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-    private Runnable serviceUiThrottleRunnable = null;
-
-    private void requestThrottledServicesTabRefresh() {
-        if (serviceUiThrottleRunnable != null) {
-            serviceUiThrottleHandler.removeCallbacks(serviceUiThrottleRunnable);
-        }
-        serviceUiThrottleRunnable = () -> {
-            refreshServicesTabUI();
-            refreshHomeServicesBadge();
-            if (activeTab == 2) {
-                refreshLogServiceChips();
-                refreshUnifiedLogsDisplay();
-            }
-        };
-        serviceUiThrottleHandler.postDelayed(serviceUiThrottleRunnable, 120);
-    }
-
-    private final MediaServiceManager.ServiceListener serviceListener = (id, state) -> {
-        runOnUiThread(this::requestThrottledServicesTabRefresh);
-    };
 
     @Override
     protected void onStart() {
@@ -585,12 +531,9 @@ public final class FishbowlActivity extends AppCompatActivity
         controller.addListener(this);
         controller.reconcileStateAsync();
         controller.addLogListener(this);
-        MediaServiceManager.getInstance(this).addListener(serviceListener);
-        MediaServiceManager.getInstance(this).reconcileRunningServices();
         UpdateManager.getInstance(this).addListener(updateListener);
         UpdateManager.getInstance(this).checkForUpdates(this, false);
         refreshLanAddress();
-        refreshHomeServicesBadge();
         renderCurrentState();
         refreshUpdateUI();
     }
@@ -602,10 +545,7 @@ public final class FishbowlActivity extends AppCompatActivity
         if (controller != null) {
             controller.reconcileStateAsync();
         }
-        MediaServiceManager.getInstance(this).reconcileRunningServices();
-        MediaServiceManager.getInstance(this).scheduleAutoWireDebounced(4000);
         refreshUpdateUI();
-        refreshHomeServicesBadge();
         healthHandler.removeCallbacks(healthPollRunnable);
         healthHandler.post(healthPollRunnable);
         refreshPermissionsUI();
@@ -624,17 +564,12 @@ public final class FishbowlActivity extends AppCompatActivity
         } else {
             triggerAutoStartOnAppLaunchIfEnabled();
         }
-        if (activeTab == 1) {
-            downloadAutoRefreshHandler.removeCallbacks(downloadRefreshRunnable);
-            downloadAutoRefreshHandler.post(downloadRefreshRunnable);
-        }
     }
 
     @Override
     protected void onStop() {
         controller.removeListener(this);
         controller.removeLogListener(this);
-        MediaServiceManager.getInstance(this).removeListener(serviceListener);
         UpdateManager.getInstance(this).removeListener(updateListener);
         logUpdateHandler.removeCallbacksAndMessages(null);
         logUpdatePending = false;
@@ -651,7 +586,6 @@ public final class FishbowlActivity extends AppCompatActivity
         controller.removeLogListener(this);
         logUpdateHandler.removeCallbacksAndMessages(null);
         downloadAutoRefreshHandler.removeCallbacksAndMessages(null);
-        com.fishbowl.app.services.NativeFlareSolver.getInstance().stop();
         bgExecutor.shutdown();
         super.onDestroy();
     }
@@ -773,7 +707,6 @@ public final class FishbowlActivity extends AppCompatActivity
         return createBorderedRoundedDrawable(bgColor, getBorderColor(), dp(1), r);
     }
 
-
     // -- Root UI Shell Construction ---------------------------------------------
 
     private View buildMainPixelShell() {
@@ -814,11 +747,6 @@ public final class FishbowlActivity extends AppCompatActivity
         // Pre-build and cache tab views to guarantee zero crashes and instant tab switching
         cachedHomeView = buildHomeTab();
         contentContainer.addView(cachedHomeView, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        cachedServicesView = buildServicesTab();
-        cachedServicesView.setVisibility(View.GONE);
-        contentContainer.addView(cachedServicesView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         cachedActivityView = buildActivityTab();
@@ -909,9 +837,6 @@ public final class FishbowlActivity extends AppCompatActivity
 
         // Icon-Only 4-Tab Bottom Navigation: Home (0), Media Stack & Downloads (1), Activity (2), Settings (3)
         addNavTab(nav, 0, R.drawable.ic_home);
-        if (isMediaStackEnabled()) {
-            addNavTab(nav, 1, R.drawable.ic_services);
-        }
         addNavTab(nav, 2, R.drawable.ic_activity);
         addNavTab(nav, 3, R.drawable.ic_settings);
 
@@ -992,20 +917,14 @@ public final class FishbowlActivity extends AppCompatActivity
         updateContentInsetsForTab();
 
         if (cachedHomeView != null) cachedHomeView.setVisibility(activeTab == 0 ? View.VISIBLE : View.GONE);
-        if (cachedServicesView != null) cachedServicesView.setVisibility(activeTab == 1 ? View.VISIBLE : View.GONE);
         if (cachedActivityView != null) cachedActivityView.setVisibility(activeTab == 2 ? View.VISIBLE : View.GONE);
         if (cachedSettingsView != null) cachedSettingsView.setVisibility(activeTab == 3 ? View.VISIBLE : View.GONE);
         if (cachedLogsView != null) cachedLogsView.setVisibility(activeTab == 4 ? View.VISIBLE : View.GONE);
 
         if (activeTab == 0) {
             refreshLanAddress();
-            refreshHomeServicesBadge();
             refreshHomeAccountsUI();
-        } else if (activeTab == 1) {
-            refreshServicesTabUI();
-            refreshDownloadCenter();
         } else if (activeTab == 2) {
-            refreshLogServiceChips();
             updateLogLevelChips();
             refreshUnifiedLogsDisplay();
             if (autoScrollEnabled && logsScrollView != null) {
@@ -1034,13 +953,6 @@ public final class FishbowlActivity extends AppCompatActivity
             controller.removeLogListener(this);
             logUpdateHandler.removeCallbacksAndMessages(null);
             logUpdatePending = false;
-        }
-
-        if (activeTab == 1) {
-            downloadAutoRefreshHandler.removeCallbacks(downloadRefreshRunnable);
-            downloadAutoRefreshHandler.postDelayed(downloadRefreshRunnable, 1000);
-        } else {
-            downloadAutoRefreshHandler.removeCallbacks(downloadRefreshRunnable);
         }
 
         renderCurrentState();
@@ -1188,7 +1100,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
         TextView sdcDetails = new TextView(this);
         String abiStr = Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "arm64-v8a";
-        sdcDetails.setText("• Architecture: " + abiStr + " (64-bit)\n• Core Port 8096: Probing...\n• Companion Ports: Probing...");
+        sdcDetails.setText("• Architecture: " + abiStr + " (64-bit)\n• Core Port 8096: Probing...");
         sdcDetails.setTextSize(11);
         sdcDetails.setTypeface(Typeface.MONOSPACE);
         sdcDetails.setTextColor(Color.parseColor("#D4D4D8"));
@@ -1204,21 +1116,9 @@ public final class FishbowlActivity extends AppCompatActivity
             } catch (Throwable t) {
                 coreFree = (controller != null && controller.isRunning());
             }
-            int freeCount = 0;
-            int conflictCount = 0;
-            for (int p : new int[]{7878, 8989, 9696, 9117, 9091, 5055}) {
-                try (java.net.ServerSocket ss = new java.net.ServerSocket()) {
-                    ss.setReuseAddress(true);
-                    ss.bind(new java.net.InetSocketAddress("127.0.0.1", p));
-                    freeCount++;
-                } catch (Throwable t) {
-                    conflictCount++;
-                }
-            }
             final String coreStatus = coreFree ? "Available" : "Port Conflict (In Use)";
-            final String compStatus = conflictCount == 0 ? "All 6 Ready (" + freeCount + " Free)" : conflictCount + " Conflict, " + freeCount + " Free";
             runOnUiThread(() -> {
-                sdcDetails.setText("• Architecture: " + abiStr + " (64-bit)\n• Core Port 8096: " + coreStatus + "\n• Companion Ports: " + compStatus);
+                sdcDetails.setText("• Architecture: " + abiStr + " (64-bit)\n• Core Port 8096: " + coreStatus);
             });
         }).start();
 
@@ -1226,7 +1126,6 @@ public final class FishbowlActivity extends AppCompatActivity
 
         // Required Permissions Onboarding Card
         container.addView(buildSetupPermissionsCard());
-
 
         // Live Log Preview Box
         LinearLayout logCard = new LinearLayout(this);
@@ -1643,9 +1542,6 @@ public final class FishbowlActivity extends AppCompatActivity
         layout.addView(createSectionSpacer());
 
         // 3. Services Control Plane (Horizontal Icon Row)
-        layout.addView(buildServicesControlPlaneSection());
-
-        // Tools Action Row (Movie Importer & Media Storage)
         layout.addView(buildHomeToolsSection());
 
         // 4. Dynamic Alerts (Startup Progress Card & Error Diagnostic Card)
@@ -2449,8 +2345,6 @@ public final class FishbowlActivity extends AppCompatActivity
         return null;
     }
 
-
-
     private void copyUrlToClipboard(String label, String url) {
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (cm != null) {
@@ -2506,8 +2400,6 @@ public final class FishbowlActivity extends AppCompatActivity
         return tv;
     }
 
-
-
     private void triggerServerAction(String action) {
         if (JellyfinServerService.ACTION_STOP_JELLYFIN.equals(action)
                 || JellyfinServerService.ACTION_STOP_ALL.equals(action)) {
@@ -2531,47 +2423,6 @@ public final class FishbowlActivity extends AppCompatActivity
 
     // -- Tab 0 Components: Home Services -------------------------------------
 
-    private View buildServicesControlPlaneSection() {
-        LinearLayout section = new LinearLayout(this);
-        section.setOrientation(LinearLayout.VERTICAL);
-
-        // Header Row: SERVICES on left, 7 / 7 Active on right
-        LinearLayout headerRow = new LinearLayout(this);
-        headerRow.setOrientation(LinearLayout.HORIZONTAL);
-        headerRow.setGravity(Gravity.CENTER_VERTICAL);
-        headerRow.setPadding(dp(4), 0, dp(4), dp(10));
-
-        TextView title = new TextView(this);
-        title.setText("SERVICES");
-        title.setTextSize(11);
-        title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        title.setLetterSpacing(0.08f);
-        title.setTextColor(Color.parseColor("#71717A"));
-        headerRow.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-
-        homeServicesCountBadge = new TextView(this);
-        homeServicesCountBadge.setText("7 / 7 Active");
-        homeServicesCountBadge.setTextSize(10);
-        homeServicesCountBadge.setTypeface(Typeface.MONOSPACE);
-        homeServicesCountBadge.setTextColor(Color.parseColor("#52525B"));
-        headerRow.addView(homeServicesCountBadge);
-
-        section.addView(headerRow);
-
-        // Multi-row Vertical Container of Installed Icon Tiles (5 per row)
-        LinearLayout tilesContainer = new LinearLayout(this);
-        tilesContainer.setOrientation(LinearLayout.VERTICAL);
-        tilesContainer.setPadding(0, dp(2), 0, 0);
-
-        homeServicesRow = tilesContainer;
-        rebuildHomeServiceTiles();
-
-        section.addView(tilesContainer);
-
-        refreshHomeServicesBadge();
-        return section;
-    }
-
     private static class HomeServiceTileSpec {
         final String id;
         final String name;
@@ -2585,356 +2436,7 @@ public final class FishbowlActivity extends AppCompatActivity
         }
     }
 
-    private boolean isMovieStreamerModeEnabled() {
-        return getFishbowlPrefs().getBoolean("movie_streamer_mode", false);
-    }
-
-    private void rebuildHomeServiceTiles() {
-        if (homeServicesRow == null) return;
-        homeServicesRow.removeAllViews();
-        serviceTileMap.clear();
-
-        List<HomeServiceTileSpec> tiles = new ArrayList<>();
-        // 1. Core Jellyfin Service Tile (always present)
-        tiles.add(new HomeServiceTileSpec("jellyfin", "Jellyfin", R.drawable.ic_service_jellyfin, Color.WHITE));
-
-        // 2. Installed Companion Service Tiles (ordered consistently)
-        if (!isMovieStreamerModeEnabled() && isMediaStackEnabled()) {
-            MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-            String[] preferredOrder = new String[] {
-                    "radarr", "sonarr", "prowlarr", "jackett", "transmission", "seerr", "bazarr", "lidarr"
-            };
-            for (String sid : preferredOrder) {
-                ManagedService s = mgr.getService(sid);
-                if (s != null && s.isInstalled()) {
-                    tiles.add(new HomeServiceTileSpec(s.getId(), s.getDisplayName(), getServiceIconRes(s.getId()), Color.WHITE));
-                }
-            }
-        }
-
-        // Row 1: Top 5 service logos
-        LinearLayout row1 = new LinearLayout(this);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        row1.setGravity(Gravity.CENTER_VERTICAL);
-        int row1Count = Math.min(5, tiles.size());
-        for (int i = 0; i < row1Count; i++) {
-            HomeServiceTileSpec spec = tiles.get(i);
-            addServiceIconTile(row1, spec.id, spec.name, spec.iconRes, spec.brandColor);
-        }
-        homeServicesRow.addView(row1);
-
-        // Row 2: Remaining service logos below Row 1
-        if (tiles.size() > 5) {
-            LinearLayout row2 = new LinearLayout(this);
-            row2.setOrientation(LinearLayout.HORIZONTAL);
-            row2.setGravity(Gravity.CENTER_VERTICAL);
-            row2.setPadding(0, dp(6), 0, 0);
-
-            int row2Count = tiles.size() - 5;
-            for (int i = 5; i < tiles.size(); i++) {
-                HomeServiceTileSpec spec = tiles.get(i);
-                addServiceIconTile(row2, spec.id, spec.name, spec.iconRes, spec.brandColor);
-            }
-            // Add spacers so Row 2 items align perfectly with Row 1's 5 columns
-            for (int s = 0; s < (5 - row2Count); s++) {
-                FrameLayout spacer = new FrameLayout(this);
-                spacer.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-                row2.addView(spacer);
-            }
-            homeServicesRow.addView(row2);
-        }
-    }
-
-    private void addServiceIconTile(LinearLayout parent, String id, String name, int iconRes, int brandColor) {
-        FrameLayout slot = new FrameLayout(this);
-        slot.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
-
-        FrameLayout tile = new FrameLayout(this);
-        FrameLayout.LayoutParams tileParams = new FrameLayout.LayoutParams(dp(40), dp(40));
-        tileParams.gravity = Gravity.CENTER;
-        tile.setLayoutParams(tileParams);
-        // Clean unboxed presentation: no background container box on service logos
-        tile.setClickable(true);
-        tile.setFocusable(true);
-
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(iconRes);
-        icon.setColorFilter(brandColor);
-        int iconSize = dp(24);
-        FrameLayout.LayoutParams iconParams = new FrameLayout.LayoutParams(iconSize, iconSize);
-        iconParams.gravity = Gravity.CENTER;
-        tile.addView(icon, iconParams);
-
-        serviceTileMap.put(id, icon);
-
-        tile.setOnClickListener(v -> {
-            if ("jellyfin".equalsIgnoreCase(id)) {
-                if (controller != null && controller.getState() == JellyfinController.State.RUNNING) {
-                    Toast.makeText(this, "Stopping Pocketfin Server...", Toast.LENGTH_SHORT).show();
-                    controller.stop();
-                    triggerServerAction(JellyfinServerService.ACTION_STOP);
-                } else {
-                    Toast.makeText(this, "Starting Pocketfin Server...", Toast.LENGTH_SHORT).show();
-                    triggerServerAction(JellyfinServerService.ACTION_START);
-                }
-            } else {
-                MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-                ManagedService svc = mgr.getService(id);
-                if (svc != null) {
-                    if (svc.isBlocked()) {
-                        Toast.makeText(this, name + " is blocked: " + (svc.getBlockedReason() != null ? svc.getBlockedReason() : "Incompatible"), Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    if (svc.isRunning()) {
-                        Toast.makeText(this, "Stopping " + name + "...", Toast.LENGTH_SHORT).show();
-                        mgr.stopService(id);
-                    } else {
-                        Toast.makeText(this, "Starting " + name + "...", Toast.LENGTH_SHORT).show();
-                        mgr.startServiceByUser(id);
-                    }
-                }
-            }
-            mainHandler.postDelayed(() -> {
-                refreshHomeServicesBadge();
-                refreshServicesTabUI();
-            }, 600);
-        });
-
-        slot.addView(tile);
-        parent.addView(slot);
-    }
-
-    private void refreshHomeServicesBadge() {
-        MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-        List<ManagedService> services = mgr.getAllServices();
-        int running = 0;
-        int installed = 1; // Jellyfin core is always counted as installed
-        for (ManagedService s : services) {
-            if ("jellyfin".equalsIgnoreCase(s.getId())) {
-                if (controller != null && controller.getState() == JellyfinController.State.RUNNING) {
-                    running++;
-                }
-            } else {
-                if (s.isInstalled()) {
-                    installed++;
-                }
-                if (s.isRunning()) {
-                    running++;
-                }
-            }
-        }
-
-        final int fRunning = running;
-        final int fInstalled = installed;
-        final List<ManagedService> fServices = services;
-
-        runOnUiThread(() -> {
-            if (homeServicesRow != null && serviceTileMap.size() != fInstalled) {
-                rebuildHomeServiceTiles();
-            }
-
-            if (homeServicesCountBadge != null) {
-                homeServicesCountBadge.setText(fRunning + " / " + fInstalled + " Active");
-                homeServicesCountBadge.setTextColor(fRunning > 0 ? Color.parseColor("#34D399") : Color.parseColor("#52525B"));
-            }
-
-            // Jellyfin Service Tile (Jfn glyph)
-            ImageView jIcon = serviceTileMap.get("jellyfin");
-            if (jIcon != null) {
-                JellyfinController.State js = controller != null ? controller.getState() : JellyfinController.State.STOPPED;
-                int jColor;
-                switch (js) {
-                    case RUNNING:
-                        jColor = getServiceBrandColor("jellyfin");
-                        break;
-                    case STARTING:
-                    case INITIALIZING:
-                        jColor = getWarningColor();
-                        break;
-                    case CRASHED:
-                    case FAILED:
-                    case CRASH_LOOP:
-                        jColor = getDangerColor();
-                        break;
-                    default:
-                        jColor = Color.WHITE;
-                        break;
-                }
-                jIcon.setColorFilter(jColor);
-            }
-
-            // Other Services Tiles (Brand-colored typography glyphs)
-            for (ManagedService s : fServices) {
-                if ("jellyfin".equalsIgnoreCase(s.getId())) continue;
-                ImageView icon = serviceTileMap.get(s.getId());
-                if (icon != null) {
-                    icon.setColorFilter(getServiceBrandTintColor(s.getId(), s.getState()));
-                }
-            }
-        });
-    }
-
-    private int getServiceStateTintColor(com.fishbowl.app.model.ServiceState state) {
-        if (state == null) return Color.WHITE;
-        switch (state) {
-            case RUNNING:
-            case API_READY:
-                return Color.parseColor("#34D399");
-            case STARTING:
-            case PROCESS_READY:
-            case SOCKET_READY:
-            case RECOVERING:
-            case INSTALLING:
-            case UPDATING:
-                return getWarningColor();
-            case FAILED:
-            case ERROR:
-            case CRASH_LOOP_PROTECTION:
-            case UNHEALTHY:
-                return getDangerColor();
-            case STOPPED:
-            case NOT_INSTALLED:
-            case INSTALLED:
-            case STOPPING:
-            case DISABLED:
-            case BLOCKED:
-            default:
-                return Color.WHITE;
-        }
-    }
-
-    // Returns the brand color for a service when running, white when off
-    private int getServiceBrandColor(String serviceId) {
-        return com.fishbowl.app.ui.DashboardPresenter.getServiceBrandColor(serviceId);
-    }
-
-    private int getServiceIconRes(String serviceId) {
-        if (serviceId == null) return R.drawable.ic_service_jellyfin;
-        switch (serviceId.toLowerCase(Locale.ROOT)) {
-            case "radarr":       return R.drawable.ic_service_radarr;
-            case "sonarr":       return R.drawable.ic_service_sonarr;
-            case "prowlarr":     return R.drawable.ic_service_prowlarr;
-            case "jackett":
-            case "jkt":
-            case "jk":           return R.drawable.ic_service_jackett;
-            case "transmission": return R.drawable.ic_service_transmission;
-            case "seerr":        return R.drawable.ic_service_seerr;
-            case "bazarr":       return R.drawable.ic_service_bazarr;
-            case "lidarr":       return R.drawable.ic_service_lidarr;
-            case "jellyfin":
-            default:             return R.drawable.ic_service_jellyfin;
-        }
-    }
-
-    private int getServiceBrandTintColor(String serviceId, com.fishbowl.app.model.ServiceState state) {
-        if (state == null) return Color.WHITE;
-        switch (state) {
-            case RUNNING:
-            case API_READY:
-                return getServiceBrandColor(serviceId);
-            case STARTING:
-            case PROCESS_READY:
-            case SOCKET_READY:
-            case RECOVERING:
-            case INSTALLING:
-            case UPDATING:
-                return getWarningColor();
-            case FAILED:
-            case ERROR:
-            case CRASH_LOOP_PROTECTION:
-            case UNHEALTHY:
-                return getDangerColor();
-            case STOPPED:
-            case NOT_INSTALLED:
-            case INSTALLED:
-            case STOPPING:
-            case DISABLED:
-            case BLOCKED:
-            default:
-                return Color.WHITE;
-        }
-    }
-
     // -- Home Downloads Summary Card -------------------------------------------
-
-    private View buildHomeDownloadsSummaryCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(14), dp(12), dp(14), dp(12));
-        card.setBackground(createCardDrawable(getSurfaceColor(), dp(8)));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(10);
-        card.setLayoutParams(params);
-
-        LinearLayout headerRow = new LinearLayout(this);
-        headerRow.setOrientation(LinearLayout.HORIZONTAL);
-        headerRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView title = new TextView(this);
-        title.setText("ACTIVE DOWNLOADS");
-        title.setTextSize(11);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        title.setTextColor(getSecondaryTextColor());
-        headerRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        homeDownloadsCountBadge = new TextView(this);
-        homeDownloadsCountBadge.setText("Idle");
-        homeDownloadsCountBadge.setTextSize(10);
-        homeDownloadsCountBadge.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        homeDownloadsCountBadge.setTextColor(getSecondaryTextColor());
-        homeDownloadsCountBadge.setPadding(dp(8), dp(3), dp(8), dp(3));
-        homeDownloadsCountBadge.setBackground(createBorderedRoundedDrawable(getSurfaceElevatedColor(), getBorderColor(), dp(1), dp(8)));
-        headerRow.addView(homeDownloadsCountBadge);
-
-        card.addView(headerRow);
-
-        homeDownloadsSummaryText = new TextView(this);
-        homeDownloadsSummaryText.setText("No active downloads in progress.");
-        homeDownloadsSummaryText.setTextSize(12);
-        homeDownloadsSummaryText.setTextColor(getPrimaryTextColor());
-        homeDownloadsSummaryText.setPadding(0, dp(8), 0, dp(10));
-        card.addView(homeDownloadsSummaryText);
-
-        Button btnViewDownloads = createPixelButton("VIEW ALL DOWNLOADS", getSurfaceElevatedColor(), getAccentColor());
-        btnViewDownloads.setOnClickListener(v -> {
-            activeTab = 1;
-            updateBottomNavSelection();
-            renderActiveTab();
-        });
-        LinearLayout.LayoutParams pBtn = new LinearLayout.LayoutParams(-1, dp(38));
-        card.addView(btnViewDownloads, pBtn);
-
-        refreshHomeDownloadsSummary();
-        return card;
-    }
-
-    private void refreshHomeDownloadsSummary() {
-        new Thread(() -> {
-            List<MediaStorageManager.TorrentInfo> torrents = MediaStorageManager.getInstance(this).queryTransmissionTorrents();
-            runOnUiThread(() -> {
-                if (homeDownloadsSummaryText == null) return;
-                int activeCount = 0;
-                long totalDownloadSpeed = 0;
-                for (MediaStorageManager.TorrentInfo t : torrents) {
-                    if (t.isActive()) {
-                        activeCount++;
-                        totalDownloadSpeed += t.rateDownload;
-                    }
-                }
-                if (homeDownloadsCountBadge != null) {
-                    homeDownloadsCountBadge.setText(activeCount > 0 ? (activeCount + " Active") : "Idle");
-                    homeDownloadsCountBadge.setTextColor(activeCount > 0 ? getSuccessColor() : getSecondaryTextColor());
-                }
-                if (activeCount > 0) {
-                    homeDownloadsSummaryText.setText(activeCount + " active download(s) in progress. Tap below to view.");
-                } else if (!torrents.isEmpty()) {
-                    homeDownloadsSummaryText.setText("All downloads finished or paused (" + torrents.size() + " total).");
-                } else {
-                    homeDownloadsSummaryText.setText("No active downloads in progress.");
-                }
-            });
-        }).start();
-    }
 
     // -- Tab 2: System Logs & Console View -------------------------------------
 
@@ -2959,7 +2461,7 @@ public final class FishbowlActivity extends AppCompatActivity
         headerRow.addView(title);
 
         TextView subtitle = new TextView(this);
-        subtitle.setText("Live multi-daemon streams and error telemetry");
+        subtitle.setText("Live server log and errors");
         subtitle.setTextSize(10.5f);
         subtitle.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
         subtitle.setTextColor(Color.parseColor("#71717A"));
@@ -2967,21 +2469,6 @@ public final class FishbowlActivity extends AppCompatActivity
         headerRow.addView(subtitle);
 
         layout.addView(headerRow);
-
-        // Service Selector Chips (Horizontally Scrollable)
-        HorizontalScrollView hScrollServices = new HorizontalScrollView(this);
-        hScrollServices.setHorizontalScrollBarEnabled(false);
-        hScrollServices.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        LinearLayout.LayoutParams hParams = new LinearLayout.LayoutParams(-1, -2);
-        hParams.bottomMargin = dp(8);
-        hScrollServices.setLayoutParams(hParams);
-
-        logServiceChipsContainer = new LinearLayout(this);
-        logServiceChipsContainer.setOrientation(LinearLayout.HORIZONTAL);
-
-        refreshLogServiceChips();
-        hScrollServices.addView(logServiceChipsContainer);
-        layout.addView(hScrollServices);
 
         // Controls Toolbar: Level Filters (Left) + Action Buttons (Right)
         LinearLayout controlsRow = new LinearLayout(this);
@@ -3055,7 +2542,7 @@ public final class FishbowlActivity extends AppCompatActivity
                 ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                 if (cm != null) {
                     cm.setPrimaryClip(ClipData.newPlainText("Pocketfin Console Logs", content));
-                    Toast.makeText(this, "Logs copied (" + selectedLogService + ")", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Logs copied", Toast.LENGTH_SHORT).show();
                 }
             }
         });
@@ -3068,22 +2555,10 @@ public final class FishbowlActivity extends AppCompatActivity
         btnClear.setTextSize(9);
         btnClear.setPadding(dp(6), dp(2), dp(6), dp(2));
         btnClear.setOnClickListener(v -> {
-            if ("ALL".equalsIgnoreCase(selectedLogService)) {
-                if (controller != null) controller.clearDisplayedLogs();
-                MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-                for (ManagedService s : mgr.getAllServices()) {
-                    s.clearLogs();
-                }
-            } else if ("JELLYFIN".equalsIgnoreCase(selectedLogService)) {
-                if (controller != null) controller.clearDisplayedLogs();
-            } else {
-                MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-                ManagedService s = mgr.getService(selectedLogService.toLowerCase(Locale.ROOT));
-                if (s != null) s.clearLogs();
-            }
-            if (logsOutputText != null) logsOutputText.setText("--- No logs recorded for [" + selectedLogService + "] ---");
+            if (controller != null) controller.clearDisplayedLogs();
+            if (logsOutputText != null) logsOutputText.setText("--- No logs recorded ---");
             refreshUnifiedLogsDisplay();
-            Toast.makeText(this, "Cleared " + selectedLogService + " logs", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Logs cleared", Toast.LENGTH_SHORT).show();
         });
         controlsRow.addView(btnClear, new LinearLayout.LayoutParams(-2, dp(26)));
 
@@ -3121,7 +2596,6 @@ public final class FishbowlActivity extends AppCompatActivity
         logsStatusSubtitle.setPadding(dp(4), dp(6), dp(4), 0);
         layout.addView(logsStatusSubtitle);
 
-        updateLogServiceChips();
         updateLogLevelChips();
         refreshUnifiedLogsDisplay();
 
@@ -3129,342 +2603,6 @@ public final class FishbowlActivity extends AppCompatActivity
     }
 
     // -- Unified Download Center Card -----------------------------------------
-
-    private View buildDownloadCenterCard() {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(0, dp(14), 0, dp(12));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.topMargin = dp(14);
-        card.setLayoutParams(params);
-
-        // Subtle 1dp hairline divider on top
-        View topDivider = new View(this);
-        topDivider.setBackgroundColor(Color.argb(10, 255, 255, 255));
-        LinearLayout.LayoutParams pDiv = new LinearLayout.LayoutParams(-1, dp(1));
-        pDiv.bottomMargin = dp(12);
-        card.addView(topDivider, pDiv);
-
-        // Header Row: Title + Badge + Refresh
-        LinearLayout headerRow = new LinearLayout(this);
-        headerRow.setOrientation(LinearLayout.HORIZONTAL);
-        headerRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView title = new TextView(this);
-        title.setText("DOWNLOAD CENTER");
-        title.setTextSize(10.5f);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        title.setTextColor(Color.parseColor("#71717A"));
-        title.setLetterSpacing(0.08f);
-        headerRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        downloadSummaryBadge = new TextView(this);
-        downloadSummaryBadge.setText("0 Active");
-        downloadSummaryBadge.setTextSize(10);
-        downloadSummaryBadge.setTypeface(Typeface.MONOSPACE);
-        downloadSummaryBadge.setTextColor(Color.parseColor("#71717A"));
-        headerRow.addView(downloadSummaryBadge);
-
-        View sp = new View(this);
-        headerRow.addView(sp, new LinearLayout.LayoutParams(dp(8), 1));
-
-        TextView btnRefreshDl = new TextView(this);
-        btnRefreshDl.setText("REFRESH");
-        btnRefreshDl.setTextSize(9.5f);
-        btnRefreshDl.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        btnRefreshDl.setTextColor(Color.WHITE);
-        btnRefreshDl.setGravity(Gravity.CENTER);
-        btnRefreshDl.setBackground(createBorderedRoundedDrawable(Color.parseColor("#27272A"), Color.argb(40, 255, 255, 255), dp(1), dp(4)));
-        btnRefreshDl.setPadding(dp(8), dp(4), dp(8), dp(4));
-        btnRefreshDl.setClickable(true);
-        btnRefreshDl.setFocusable(true);
-        btnRefreshDl.setOnClickListener(v -> {
-            Toast.makeText(this, "Refreshing downloads...", Toast.LENGTH_SHORT).show();
-            refreshDownloadCenter();
-        });
-        headerRow.addView(btnRefreshDl, new LinearLayout.LayoutParams(-2, -2));
-
-        View spClear = new View(this);
-        headerRow.addView(spClear, new LinearLayout.LayoutParams(dp(6), 1));
-
-        TextView btnClearDl = new TextView(this);
-        btnClearDl.setText("CLEAR");
-        btnClearDl.setTextSize(9.5f);
-        btnClearDl.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        btnClearDl.setTextColor(Color.parseColor("#FDA4AF"));
-        btnClearDl.setGravity(Gravity.CENTER);
-        btnClearDl.setBackground(createBorderedRoundedDrawable(Color.parseColor("#1C1014"), Color.parseColor("#E11D48"), dp(1), dp(4)));
-        btnClearDl.setPadding(dp(8), dp(4), dp(8), dp(4));
-        btnClearDl.setClickable(true);
-        btnClearDl.setFocusable(true);
-        btnClearDl.setOnClickListener(v -> showClearDownloadsDialog());
-        headerRow.addView(btnClearDl, new LinearLayout.LayoutParams(-2, -2));
-
-        card.addView(headerRow);
-
-        // Destination Path Note
-        TextView destNote = new TextView(this);
-        destNote.setText("Target: /storage/emulated/0/FishbowlMedia/Downloads");
-        destNote.setTextSize(10);
-        destNote.setTypeface(Typeface.MONOSPACE);
-        destNote.setTextColor(Color.parseColor("#52525B"));
-        destNote.setPadding(0, dp(4), 0, dp(8));
-        card.addView(destNote);
-
-        downloadItemsContainer = new LinearLayout(this);
-        downloadItemsContainer.setOrientation(LinearLayout.VERTICAL);
-        card.addView(downloadItemsContainer);
-
-        refreshDownloadCenter();
-        return card;
-    }
-
-    private static class TorrentItemHolder {
-        int id;
-        TextView nameTv;
-        TextView pillTv;
-        ProgressBar progressBar;
-        TextView metaLeftTv;
-        TextView btnDelete;
-    }
-
-    private void refreshDownloadCenter() {
-        bgExecutor.execute(() -> {
-            List<MediaStorageManager.TorrentInfo> torrents = MediaStorageManager.getInstance(this).queryTransmissionTorrents();
-            runOnUiThread(() -> {
-                if (downloadItemsContainer == null) return;
-
-                int activeCount = 0;
-                for (MediaStorageManager.TorrentInfo t : torrents) {
-                    if (t.isActive()) activeCount++;
-                }
-                hasActiveDownloads = (activeCount > 0);
-
-                if (downloadSummaryBadge != null) {
-                    downloadSummaryBadge.setText(activeCount + " Active / " + torrents.size() + " Total");
-                    downloadSummaryBadge.setTextColor(activeCount > 0 ? getSuccessColor() : Color.parseColor("#71717A"));
-                }
-                if (homeDownloadsCountBadge != null) {
-                    homeDownloadsCountBadge.setText(activeCount > 0 ? (activeCount + " Active") : "Idle");
-                    homeDownloadsCountBadge.setTextColor(activeCount > 0 ? getSuccessColor() : Color.parseColor("#52525B"));
-                }
-                if (homeDownloadsSummaryText != null) {
-                    if (activeCount > 0) {
-                        homeDownloadsSummaryText.setText(activeCount + " active download(s) in progress. Tap below for details.");
-                    } else if (!torrents.isEmpty()) {
-                        homeDownloadsSummaryText.setText("All downloads finished or paused (" + torrents.size() + " total).");
-                    } else {
-                        homeDownloadsSummaryText.setText("No active downloads in progress.");
-                    }
-                }
-
-                if (torrents.isEmpty()) {
-                    if (downloadItemsContainer.getChildCount() == 1) {
-                        View existing = downloadItemsContainer.getChildAt(0);
-                        if ("empty_downloads_view".equals(existing.getTag())) {
-                            return; // Retain cached empty view: zero extra allocations or layout passes
-                        }
-                    }
-                    downloadItemsContainer.removeAllViews();
-                    TextView empty = new TextView(this);
-                    empty.setTag("empty_downloads_view");
-                    empty.setText("No active or queued downloads in Transmission.");
-                    empty.setTextSize(11);
-                    empty.setTextColor(Color.parseColor("#71717A"));
-                    empty.setPadding(0, dp(6), 0, dp(6));
-                    downloadItemsContainer.addView(empty);
-                    return;
-                }
-
-                // Smooth in-place updates when child count and torrent IDs match to prevent UI flickering
-                boolean canUpdateInPlace = (downloadItemsContainer.getChildCount() == torrents.size());
-                if (canUpdateInPlace) {
-                    for (int i = 0; i < torrents.size(); i++) {
-                        View child = downloadItemsContainer.getChildAt(i);
-                        Object tag = child.getTag();
-                        if (!(tag instanceof TorrentItemHolder) || ((TorrentItemHolder) tag).id != torrents.get(i).id) {
-                            canUpdateInPlace = false;
-                            break;
-                        }
-                    }
-                }
-
-                if (canUpdateInPlace) {
-                    for (int i = 0; i < torrents.size(); i++) {
-                        MediaStorageManager.TorrentInfo t = torrents.get(i);
-                        TorrentItemHolder holder = (TorrentItemHolder) downloadItemsContainer.getChildAt(i).getTag();
-
-                        holder.nameTv.setText(t.name != null ? t.name : "Torrent #" + t.id);
-                        holder.pillTv.setText(t.getStatusString());
-
-                        int pillColor = Color.parseColor("#71717A");
-                        switch (t.getLifecycleState()) {
-                            case DOWNLOADING: pillColor = Color.parseColor("#38BDF8"); break;
-                            case WAITING_FINAL_PIECES: pillColor = getWarningColor(); break;
-                            case SEEDING:
-                            case COMPLETE: pillColor = getSuccessColor(); break;
-                            case STALLED: pillColor = Color.parseColor("#E57373"); break;
-                            case ERROR: pillColor = getDangerColor(); break;
-                            default: pillColor = Color.parseColor("#71717A"); break;
-                        }
-                        holder.pillTv.setTextColor(pillColor);
-                        holder.pillTv.setBackground(createBorderedRoundedDrawable(colorWithAlpha(pillColor, 20), colorWithAlpha(pillColor, 50), dp(1), dp(4)));
-
-                        holder.progressBar.setProgress((int) Math.round(t.percentDone * 1000));
-
-                        StringBuilder meta = new StringBuilder();
-                        if (t.sizeWhenDone > 0) {
-                            long doneBytes = Math.round(t.sizeWhenDone * t.percentDone);
-                            meta.append(MediaStorageManager.formatBytes(doneBytes))
-                                    .append(" / ")
-                                    .append(MediaStorageManager.formatBytes(t.sizeWhenDone));
-                        }
-                        if (t.rateDownload > 0) {
-                            if (meta.length() > 0) meta.append(" • ");
-                            meta.append("↓ ").append(MediaStorageManager.formatBytes(t.rateDownload)).append("/s");
-                        }
-                        if (t.rateUpload > 0) {
-                            if (meta.length() > 0) meta.append(" • ");
-                            meta.append("↑ ").append(MediaStorageManager.formatBytes(t.rateUpload)).append("/s");
-                        }
-                        if (t.eta > 0) {
-                            if (meta.length() > 0) meta.append(" • ");
-                            long m = t.eta / 60;
-                            long s = t.eta % 60;
-                            meta.append("ETA: ").append(m).append("m ").append(s).append("s");
-                        }
-                        if (meta.length() == 0) {
-                            meta.append(String.format(Locale.US, "%.1f%% complete", t.percentDone * 100));
-                        }
-                        holder.metaLeftTv.setText(meta.toString());
-                    }
-                    return;
-                }
-
-                downloadItemsContainer.removeAllViews();
-
-                for (MediaStorageManager.TorrentInfo t : torrents) {
-                    LinearLayout item = new LinearLayout(this);
-                    item.setOrientation(LinearLayout.VERTICAL);
-                    item.setPadding(dp(12), dp(10), dp(12), dp(10));
-                    item.setBackground(createBorderedRoundedDrawable(Color.BLACK, Color.argb(20, 255, 255, 255), dp(1), dp(8)));
-                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-                    lp.topMargin = dp(6);
-                    item.setLayoutParams(lp);
-
-                    TorrentItemHolder holder = new TorrentItemHolder();
-                    holder.id = t.id;
-
-                    // Row 1: Name and Lifecycle Pill
-                    LinearLayout top = new LinearLayout(this);
-                    top.setOrientation(LinearLayout.HORIZONTAL);
-                    top.setGravity(Gravity.CENTER_VERTICAL);
-
-                    TextView name = new TextView(this);
-                    name.setText(t.name != null ? t.name : "Torrent #" + t.id);
-                    name.setTextSize(12);
-                    name.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-                    name.setTextColor(Color.parseColor("#F4F4F5"));
-                    name.setSingleLine(true);
-                    name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    top.addView(name, new LinearLayout.LayoutParams(0, -2, 1.0f));
-                    holder.nameTv = name;
-
-                    TextView pill = new TextView(this);
-                    pill.setText(t.getStatusString());
-                    pill.setTextSize(8.5f);
-                    pill.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-                    pill.setPadding(dp(5), dp(2), dp(5), dp(2));
-
-                    int pillColor = Color.parseColor("#71717A");
-                    switch (t.getLifecycleState()) {
-                        case DOWNLOADING: pillColor = Color.parseColor("#38BDF8"); break;
-                        case WAITING_FINAL_PIECES: pillColor = getWarningColor(); break;
-                        case SEEDING:
-                        case COMPLETE: pillColor = getSuccessColor(); break;
-                        case STALLED: pillColor = Color.parseColor("#E57373"); break;
-                        case ERROR: pillColor = getDangerColor(); break;
-                        default: pillColor = Color.parseColor("#71717A"); break;
-                    }
-                    pill.setTextColor(pillColor);
-                    pill.setBackground(createBorderedRoundedDrawable(colorWithAlpha(pillColor, 20), colorWithAlpha(pillColor, 50), dp(1), dp(4)));
-                    top.addView(pill);
-                    holder.pillTv = pill;
-
-                    View btnDelSpace = new View(this);
-                    top.addView(btnDelSpace, new LinearLayout.LayoutParams(dp(8), 1));
-
-                    TextView btnDeleteItem = new TextView(this);
-                    btnDeleteItem.setText("DEL");
-                    btnDeleteItem.setTextSize(10f);
-                    btnDeleteItem.setTypeface(Typeface.DEFAULT_BOLD);
-                    btnDeleteItem.setTextColor(Color.parseColor("#EF4444"));
-                    btnDeleteItem.setGravity(Gravity.CENTER);
-                    btnDeleteItem.setPadding(dp(6), dp(2), dp(6), dp(2));
-                    btnDeleteItem.setBackground(createBorderedRoundedDrawable(Color.parseColor("#271212"), Color.parseColor("#7F1D1D"), dp(1), dp(4)));
-                    btnDeleteItem.setClickable(true);
-                    btnDeleteItem.setFocusable(true);
-                    btnDeleteItem.setOnClickListener(v -> showRemoveSingleTorrentDialog(t));
-                    top.addView(btnDeleteItem);
-                    holder.btnDelete = btnDeleteItem;
-
-                    item.addView(top);
-
-                    // Row 2: Progress bar
-                    ProgressBar pb = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-                    pb.setMax(1000);
-                    pb.setProgress((int) Math.round(t.percentDone * 1000));
-                    pb.setPadding(0, dp(6), 0, dp(6));
-                    item.addView(pb);
-                    holder.progressBar = pb;
-
-                    // Row 3: Meta info (Download speed, size, ETA)
-                    LinearLayout metaRow = new LinearLayout(this);
-                    metaRow.setOrientation(LinearLayout.HORIZONTAL);
-                    metaRow.setGravity(Gravity.CENTER_VERTICAL);
-                    metaRow.setPadding(0, dp(2), 0, 0);
-
-                    TextView metaLeft = new TextView(this);
-                    metaLeft.setTextSize(9.5f);
-                    metaLeft.setTypeface(Typeface.MONOSPACE);
-                    metaLeft.setTextColor(Color.parseColor("#A1A1AA"));
-
-                    StringBuilder meta = new StringBuilder();
-                    if (t.sizeWhenDone > 0) {
-                        long doneBytes = Math.round(t.sizeWhenDone * t.percentDone);
-                        meta.append(MediaStorageManager.formatBytes(doneBytes))
-                                .append(" / ")
-                                .append(MediaStorageManager.formatBytes(t.sizeWhenDone));
-                    }
-                    if (t.rateDownload > 0) {
-                        if (meta.length() > 0) meta.append(" • ");
-                        meta.append("↓ ").append(MediaStorageManager.formatBytes(t.rateDownload)).append("/s");
-                    }
-                    if (t.rateUpload > 0) {
-                        if (meta.length() > 0) meta.append(" • ");
-                        meta.append("↑ ").append(MediaStorageManager.formatBytes(t.rateUpload)).append("/s");
-                    }
-                    if (t.eta > 0) {
-                        if (meta.length() > 0) meta.append(" • ");
-                        long m = t.eta / 60;
-                        long s = t.eta % 60;
-                        meta.append("ETA: ").append(m).append("m ").append(s).append("s");
-                    }
-                    if (meta.length() == 0) {
-                        meta.append(String.format(Locale.US, "%.1f%% complete", t.percentDone * 100));
-                    }
-                    metaLeft.setText(meta.toString());
-                    metaRow.addView(metaLeft, new LinearLayout.LayoutParams(0, -2, 1.0f));
-                    holder.metaLeftTv = metaLeft;
-
-                    item.addView(metaRow);
-
-                    item.setTag(holder);
-                    downloadItemsContainer.addView(item);
-                }
-            });
-        });
-    }
 
     private LinearLayout createOledDialogOptionTile(String title, String subtitle, int accentColor, Runnable onClick) {
         LinearLayout tile = new LinearLayout(this);
@@ -3499,232 +2637,7 @@ public final class FishbowlActivity extends AppCompatActivity
         return tile;
     }
 
-    private void showClearDownloadsDialog() {
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-
-        Dialog[] dRef = new Dialog[1];
-
-        // 1. Clear Completed
-        content.addView(createOledDialogOptionTile(
-                "Clear Completed Tasks",
-                "Removes finished and inactive torrents • Retains downloaded files",
-                Color.parseColor("#10B981"),
-                () -> {
-                    if (dRef[0] != null) dRef[0].dismiss();
-                    Toast.makeText(this, "Clearing completed downloads...", Toast.LENGTH_SHORT).show();
-                    new Thread(() -> {
-                        int count = MediaStorageManager.getInstance(this).clearCompletedTransmissionTorrents(false);
-                        runOnUiThread(() -> {
-                            Toast.makeText(this, "Cleared " + count + " item(s).", Toast.LENGTH_SHORT).show();
-                            refreshDownloadCenter();
-                        });
-                    }).start();
-                }
-        ));
-
-        // 2. Clear All Tasks (Keep Files)
-        content.addView(createOledDialogOptionTile(
-                "Remove All from Queue",
-                "Clears all downloads from list • Keeps media files on disk",
-                Color.parseColor("#38BDF8"),
-                () -> {
-                    if (dRef[0] != null) dRef[0].dismiss();
-                    Toast.makeText(this, "Clearing queue items...", Toast.LENGTH_SHORT).show();
-                    new Thread(() -> {
-                        int count = MediaStorageManager.getInstance(this).clearAllTransmissionTorrents(false);
-                        runOnUiThread(() -> {
-                            Toast.makeText(this, "Cleared " + count + " item(s).", Toast.LENGTH_SHORT).show();
-                            refreshDownloadCenter();
-                        });
-                    }).start();
-                }
-        ));
-
-        // 3. Erase Everything (Delete Files)
-        content.addView(createOledDialogOptionTile(
-                "Erase All & Delete Files",
-                "Permanently purges torrents and deletes all downloaded files from storage",
-                Color.parseColor("#EF4444"),
-                () -> {
-                    if (dRef[0] != null) dRef[0].dismiss();
-                    Toast.makeText(this, "Purging downloads and disk storage...", Toast.LENGTH_SHORT).show();
-                    new Thread(() -> {
-                        int count = MediaStorageManager.getInstance(this).clearAllTransmissionTorrents(true);
-                        runOnUiThread(() -> {
-                            Toast.makeText(this, "Purged " + count + " download(s).", Toast.LENGTH_SHORT).show();
-                            refreshDownloadCenter();
-                        });
-                    }).start();
-                }
-        ));
-
-        dRef[0] = showOledDialog("Clear Downloads", "Select an action for active and completed tasks", content, null, 0, null, "CANCEL", null);
-    }
-
-    private void showRemoveSingleTorrentDialog(MediaStorageManager.TorrentInfo torrent) {
-        String titleName = torrent.name != null ? torrent.name : ("Torrent #" + torrent.id);
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-
-        Dialog[] dRef = new Dialog[1];
-
-        content.addView(createOledDialogOptionTile(
-                "Remove from Queue",
-                "Removes task from Transmission • Retains downloaded files on disk",
-                Color.parseColor("#38BDF8"),
-                () -> {
-                    if (dRef[0] != null) dRef[0].dismiss();
-                    Toast.makeText(this, "Removing...", Toast.LENGTH_SHORT).show();
-                    new Thread(() -> {
-                        boolean ok = MediaStorageManager.getInstance(this).removeTransmissionTorrent(torrent.id, false);
-                        runOnUiThread(() -> {
-                            Toast.makeText(this, ok ? "Removed from queue." : "Failed to remove.", Toast.LENGTH_SHORT).show();
-                            refreshDownloadCenter();
-                        });
-                    }).start();
-                }
-        ));
-
-        content.addView(createOledDialogOptionTile(
-                "Delete Files from Disk",
-                "Permanently deletes task and all downloaded files from storage",
-                Color.parseColor("#EF4444"),
-                () -> {
-                    if (dRef[0] != null) dRef[0].dismiss();
-                    Toast.makeText(this, "Deleting files...", Toast.LENGTH_SHORT).show();
-                    new Thread(() -> {
-                        boolean ok = MediaStorageManager.getInstance(this).removeTransmissionTorrent(torrent.id, true);
-                        runOnUiThread(() -> {
-                            Toast.makeText(this, ok ? "Deleted files and task." : "Failed to delete.", Toast.LENGTH_SHORT).show();
-                            refreshDownloadCenter();
-                        });
-                    }).start();
-                }
-        ));
-
-        dRef[0] = showOledDialog("Remove Download", titleName, content, null, 0, null, "CANCEL", null);
-    }
-
     // -- Unified Console & Logs Engine ---------------------------------------
-
-    private void refreshLogServiceChips() {
-        if (logServiceChipsContainer == null) return;
-        logServiceChipsContainer.removeAllViews();
-
-        List<String> installedServices = new ArrayList<>();
-        installedServices.add("ALL");
-        if (JellyfinBootstrapper.isInitialized(this)) {
-            installedServices.add("JELLYFIN");
-        }
-
-        MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-        for (ManagedService s : mgr.getAllServices()) {
-            if (s != null && s.isInstalled()) {
-                if (s.getManifest().isCore() || "jellyfin".equalsIgnoreCase(s.getId())) continue;
-                installedServices.add(s.getId().toUpperCase(Locale.ROOT));
-            }
-        }
-
-        // Validate selectedLogService
-        boolean isValid = false;
-        for (String svc : installedServices) {
-            if (svc.equalsIgnoreCase(selectedLogService)) {
-                isValid = true;
-                break;
-            }
-        }
-        if (!isValid) {
-            selectedLogService = "ALL";
-        }
-
-        for (String svcName : installedServices) {
-            Button chip = new Button(this);
-            chip.setText(svcName);
-            chip.setTextSize(10);
-            chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-            chip.setAllCaps(true);
-            chip.setMinHeight(0);
-            chip.setMinimumHeight(0);
-            chip.setMinWidth(0);
-            chip.setMinimumWidth(0);
-            chip.setPadding(dp(10), dp(5), dp(10), dp(5));
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                chip.setStateListAnimator(null);
-            }
-            chip.setOnClickListener(v -> {
-                selectedLogService = svcName;
-                updateLogServiceChips();
-                refreshUnifiedLogsDisplay();
-            });
-
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(28));
-            lp.rightMargin = dp(6);
-            logServiceChipsContainer.addView(chip, lp);
-        }
-        updateLogServiceChips();
-    }
-
-    private void updateLogServiceChips() {
-        if (logServiceChipsContainer == null) return;
-        for (int i = 0; i < logServiceChipsContainer.getChildCount(); i++) {
-            View child = logServiceChipsContainer.getChildAt(i);
-            if (!(child instanceof Button)) continue;
-            Button chip = (Button) child;
-            String text = chip.getText().toString();
-            boolean isSel = text.equalsIgnoreCase(selectedLogService);
-
-            boolean isSvcRunning;
-            if ("ALL".equalsIgnoreCase(text)) {
-                isSvcRunning = true;
-            } else if ("JELLYFIN".equalsIgnoreCase(text)) {
-                isSvcRunning = (controller != null && controller.getState() == JellyfinController.State.RUNNING);
-            } else {
-                ManagedService ms = MediaServiceManager.getInstance(this).getService(text.toLowerCase(Locale.ROOT));
-                isSvcRunning = (ms != null && ms.isRunning());
-            }
-
-            int brandColor = "ALL".equalsIgnoreCase(text) ? Color.WHITE : getServiceBrandColor(text.toLowerCase(Locale.ROOT));
-
-            if (isSel) {
-                if (isSvcRunning && !"ALL".equalsIgnoreCase(text)) {
-                    chip.setBackground(createBorderedRoundedDrawable(
-                            brandColor,
-                            brandColor,
-                            dp(1),
-                            dp(8)
-                    ));
-                    chip.setTextColor(Color.BLACK);
-                } else {
-                    chip.setBackground(createBorderedRoundedDrawable(
-                            Color.WHITE,
-                            Color.WHITE,
-                            dp(1),
-                            dp(8)
-                    ));
-                    chip.setTextColor(Color.BLACK);
-                }
-            } else {
-                if (isSvcRunning && !"ALL".equalsIgnoreCase(text)) {
-                    chip.setBackground(createBorderedRoundedDrawable(
-                            Color.BLACK,
-                            brandColor,
-                            dp(1),
-                            dp(8)
-                    ));
-                    chip.setTextColor(brandColor);
-                } else {
-                    chip.setBackground(createBorderedRoundedDrawable(
-                            Color.BLACK,
-                            Color.argb(20, 255, 255, 255),
-                            dp(1),
-                            dp(8)
-                    ));
-                    chip.setTextColor(Color.parseColor("#71717A"));
-                }
-            }
-        }
-    }
 
     private void updateLogLevelChips() {
         if (logLevelChipsContainer == null) return;
@@ -3764,225 +2677,10 @@ public final class FishbowlActivity extends AppCompatActivity
 
     private int getServiceColor(String serviceTag) {
         if ("ALL".equalsIgnoreCase(serviceTag)) return Color.WHITE;
-        return getServiceBrandColor(serviceTag.toLowerCase(Locale.ROOT));
-    }
-
-    private void appendColorizedLine(SpannableStringBuilder ssb, String rawLine, String defaultServiceTag) {
-        if (rawLine == null || rawLine.trim().isEmpty()) return;
-        String line = rawLine.trim();
-
-        // Determine service tag from line or fallback
-        String serviceTag = defaultServiceTag;
-        if (line.startsWith("[JELLYFIN]") || line.startsWith("[RADARR]") || line.startsWith("[SONARR]")
-                || line.startsWith("[PROWLARR]") || line.startsWith("[JACKETT]") || line.startsWith("[TRANSMISSION]") || line.startsWith("[SEERR]")
-                || line.startsWith("[BAZARR]") || line.startsWith("[LIDARR]")) {
-            int endTag = line.indexOf(']');
-            if (endTag > 0) {
-                serviceTag = line.substring(1, endTag).toUpperCase(Locale.ROOT);
-                line = line.substring(endTag + 1).trim();
-            }
-        }
-
-        // Determine level: ERR, WRN, INF, DBG
-        String lower = line.toLowerCase(Locale.ROOT);
-        int levelColor = Color.parseColor("#34D399"); // Mint/Sage for INFO default
-        String levelBadge = "INF";
-        if (lower.contains("[err]") || lower.contains("[error]") || lower.contains("error:")
-                || lower.contains("fail") || lower.contains("exception") || lower.contains("[ftl]")
-                || lower.contains("fatal")) {
-            levelColor = getDangerColor(); // Bright Red
-            levelBadge = "ERR";
-        } else if (lower.contains("[wrn]") || lower.contains("[warn]") || lower.contains("warning:")) {
-            levelColor = getWarningColor(); // Warm Safety Orange
-            levelBadge = "WRN";
-        } else if (lower.contains("[dbg]") || lower.contains("[debug]")) {
-            levelColor = Color.parseColor("#94A3B8"); // Slate
-            levelBadge = "DBG";
-        }
-
-        // If level filter is active, check match
-        if ("ERROR".equals(selectedLogLevel) && !levelBadge.equals("ERR")) return;
-        if ("WARNING".equals(selectedLogLevel) && !levelBadge.equals("WRN") && !levelBadge.equals("ERR")) return;
-        if ("INFO".equals(selectedLogLevel) && !levelBadge.equals("INF")) return;
-
-        // Service tag color
-        int serviceColor = getServiceColor(serviceTag);
-
-        int tagStart = ssb.length();
-        ssb.append("[").append(serviceTag).append("] ");
-        int tagEnd = ssb.length();
-        ssb.setSpan(new ForegroundColorSpan(serviceColor), tagStart, tagEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        ssb.setSpan(new StyleSpan(Typeface.BOLD), tagStart, tagEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-
-        // Clean up redundant Microsoft/Emby namespaces in line
-        String cleanLine = line.replace("Microsoft.Hosting.Lifetime: ", "")
-                .replace("Jellyfin.Server.Implementations.ApplicationHost: ", "App: ")
-                .replace("Emby.Server.Implementations.HttpServer.HttpListenerHost: ", "Http: ")
-                .replace("Emby.Server.Implementations.IO.LibraryMonitor: ", "Library: ")
-                .replace("Emby.Server.Implementations.ScheduledTasks.TaskManager: ", "Task: ");
-
-        // Append and color body text
-        int lineStart = ssb.length();
-        ssb.append(cleanLine).append("\n");
-        int lineEnd = ssb.length();
-
-        int msgColor = levelBadge.equals("ERR") ? Color.parseColor("#FCA5A5")
-                : (levelBadge.equals("WRN") ? Color.parseColor("#FDE68A") : Color.parseColor("#D4D4D8"));
-        ssb.setSpan(new ForegroundColorSpan(msgColor), lineStart, lineEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-    }
-
-    private void refreshUnifiedLogsDisplay() {
-        if (logsOutputText == null) return;
-
-        SpannableStringBuilder ssb = new SpannableStringBuilder();
-        int lineCount = 0;
-
-        if ("ALL".equalsIgnoreCase(selectedLogService)) {
-            // Gather Jellyfin controller logs (if installed/initialized)
-            if (controller != null && JellyfinBootstrapper.isInitialized(this)) {
-                String jfLogs = showingDiskLog ? controller.getDiskLogs() : controller.getLogs();
-                if (showingDiskLog && (jfLogs == null || jfLogs.isEmpty())) {
-                    jfLogs = controller.getLogs();
-                }
-                if (jfLogs != null && !jfLogs.isEmpty()) {
-                    String[] lines = jfLogs.split("\n");
-                    int start = Math.max(0, lines.length - 120);
-                    for (int i = start; i < lines.length; i++) {
-                        appendColorizedLine(ssb, lines[i], "JELLYFIN");
-                        lineCount++;
-                    }
-                }
-            }
-            // Gather all managed services that are installed
-            MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-            for (ManagedService s : mgr.getAllServices()) {
-                if (s == null || !s.isInstalled()) continue;
-                if (s.getManifest().isCore() || "jellyfin".equalsIgnoreCase(s.getId())) continue;
-                String sLogs = s.getRecentLogs(50);
-                if (sLogs == null || sLogs.trim().isEmpty() || sLogs.startsWith("--- No logs")) continue;
-                String[] lines = sLogs.split("\n");
-                for (String l : lines) {
-                    appendColorizedLine(ssb, l, s.getId().toUpperCase(Locale.ROOT));
-                    lineCount++;
-                }
-            }
-        } else if ("JELLYFIN".equalsIgnoreCase(selectedLogService)) {
-            if (!JellyfinBootstrapper.isInitialized(this)) {
-                logsOutputText.setText("--- Jellyfin server runtime is not installed ---");
-                logsOutputText.setTextColor(Color.parseColor("#71717A"));
-                if (logsStatusSubtitle != null) {
-                    logsStatusSubtitle.setText("[JELLYFIN] - Not installed");
-                }
-                return;
-            }
-            if (logsStatusSubtitle != null) {
-                logsStatusSubtitle.setText("[JELLYFIN] - Live Stream & Disk Log Output");
-            }
-            if (controller != null) {
-                String raw = showingDiskLog ? controller.getDiskLogs() : controller.getLogs();
-                if (showingDiskLog && (raw == null || raw.isEmpty())) {
-                    raw = controller.getLogs();
-                }
-                if (raw != null && !raw.isEmpty()) {
-                    String[] lines = raw.split("\n");
-                    int start = Math.max(0, lines.length - 250);
-                    for (int i = start; i < lines.length; i++) {
-                        appendColorizedLine(ssb, lines[i], "JELLYFIN");
-                        lineCount++;
-                    }
-                }
-                if (lineCount == 0 && controller.getPreservedErrorCount() > 0) {
-                    String errs = controller.getPreservedErrorLogs();
-                    if (errs != null && !errs.isEmpty()) {
-                        String[] lines = errs.split("\n");
-                        for (String l : lines) {
-                            appendColorizedLine(ssb, l, "JELLYFIN");
-                            lineCount++;
-                        }
-                    }
-                }
-            }
-        } else {
-            MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-            ManagedService s = mgr.getService(selectedLogService.toLowerCase(Locale.ROOT));
-            if (s != null && s.isInstalled()) {
-                String raw = s.getRecentLogs(250);
-                if (raw != null && !raw.isEmpty() && !raw.startsWith("--- No logs")) {
-                    String[] lines = raw.split("\n");
-                    for (String l : lines) {
-                        appendColorizedLine(ssb, l, selectedLogService);
-                        lineCount++;
-                    }
-                }
-            } else {
-                logsOutputText.setText("--- Service [" + selectedLogService + "] is not installed ---");
-                logsOutputText.setTextColor(Color.parseColor("#71717A"));
-                if (logsStatusSubtitle != null) {
-                    logsStatusSubtitle.setText("[" + selectedLogService + "] - Not installed");
-                }
-                return;
-            }
-        }
-
-        if (ssb.length() == 0) {
-            logsOutputText.setText("--- No logs recorded for [" + selectedLogService + "] with filter [" + selectedLogLevel + "] ---");
-            logsOutputText.setTextColor(Color.parseColor("#71717A"));
-        } else {
-            logsOutputText.setText(ssb);
-        }
-
-        if (logsStatusSubtitle != null) {
-            logsStatusSubtitle.setText("[" + selectedLogService + "] - " + lineCount + " lines (" + selectedLogLevel + ") - Auto-scroll: " + (autoScrollEnabled ? "ON" : "OFF"));
-        }
-
-        if (autoScrollEnabled && logsScrollView != null) {
-            logsScrollView.postDelayed(() -> {
-                if (logsScrollView != null) {
-                    View child = logsScrollView.getChildAt(0);
-                    if (child != null) {
-                        int diff = child.getBottom() - (logsScrollView.getHeight() + logsScrollView.getScrollY());
-                        if (diff <= dp(140)) {
-                            logsScrollView.fullScroll(View.FOCUS_DOWN);
-                        }
-                    } else {
-                        logsScrollView.fullScroll(View.FOCUS_DOWN);
-                    }
-                }
-            }, 40);
-        }
+        return Color.parseColor("#AA5CC3");
     }
 
     
-    public boolean isMediaStackEnabled() {
-        return getFishbowlPrefs().getBoolean("media_stack_enabled", true);
-    }
-
-    public void setMediaStackEnabled(boolean enabled) {
-        getFishbowlPrefs().edit().putBoolean("media_stack_enabled", enabled).apply();
-        if (!enabled) {
-            try {
-                MediaServiceManager.getInstance(this).uninstallAllCompanionServices();
-            } catch (Throwable ignored) {}
-            if (activeTab == 1) {
-                activeTab = 0;
-            }
-        }
-        refreshBottomNavBar();
-        rebuildHomeServiceTiles();
-        renderActiveTab();
-    }
-
-    private void refreshBottomNavBar() {
-        if (bottomNavLayout == null) return;
-        bottomNavLayout.removeAllViews();
-        addNavTab(bottomNavLayout, 0, R.drawable.ic_home);
-        if (isMediaStackEnabled()) {
-            addNavTab(bottomNavLayout, 1, R.drawable.ic_services);
-        }
-        addNavTab(bottomNavLayout, 2, R.drawable.ic_activity);
-        addNavTab(bottomNavLayout, 3, R.drawable.ic_settings);
-        updateBottomNavSelection();
-    }
 
     public static class DiagnosticItem {
         public final String name;
@@ -4088,12 +2786,9 @@ public final class FishbowlActivity extends AppCompatActivity
                 portColor = Color.parseColor("#34D399"); // Green
                 portDetail = "Port " + audit.getPort() + " (Active daemon)";
             } else if (audit.isZombieConflict()) {
-                try {
-                    MediaServiceManager.getInstance(this).reclaimPort(audit.getPort(), audit.getServiceName());
-                } catch (Throwable ignored) {}
-                portStatus = "AUTO-KILLED & RECLAIMED";
-                portColor = Color.parseColor("#34D399"); // Green
-                portDetail = "Port " + audit.getPort() + " orphan/zombie process was automatically terminated";
+                portStatus = "IN USE";
+                portColor = Color.parseColor("#FBBF24");
+                portDetail = "Port " + audit.getPort() + " is held by another app. Stop its server first.";
             } else {
                 portStatus = "AVAILABLE";
                 portColor = Color.parseColor("#71717A"); // Muted
@@ -4253,8 +2948,8 @@ public final class FishbowlActivity extends AppCompatActivity
         });
 
         btnKillZombies.setOnClickListener(v -> {
-            int reclaimed = com.fishbowl.app.security.FishbowlSecurityManager.reclaimAllZombiePorts(this);
-            Toast.makeText(this, "Terminated zombie processes and released socket locks.", Toast.LENGTH_SHORT).show();
+            com.fishbowl.app.ServerPrograms.killLeftoverServer();
+            Toast.makeText(this, "Ended any leftover Pocketfin server process.", Toast.LENGTH_SHORT).show();
             runAudit.run();
         });
 
@@ -4278,388 +2973,6 @@ public final class FishbowlActivity extends AppCompatActivity
 
     // -- Tab 1: Services Manager View ------------------------------------------
 
-    private View buildServicesTab() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setSmoothScrollingEnabled(true);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(getBgColor());
-        scroll.setPadding(dp(20), dp(14), dp(20), dp(125));
-        scroll.setClipToPadding(false);
-
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-
-        // -- Clean Unboxed Stack Header ------------------------------------
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(0, dp(4), 0, dp(12));
-
-        // Title row
-        LinearLayout topRow = new LinearLayout(this);
-        topRow.setOrientation(LinearLayout.HORIZONTAL);
-        topRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView title = new TextView(this);
-        title.setText("MEDIA STACK");
-        title.setTextSize(18);
-        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        title.setTextColor(Color.parseColor("#F4F4F5"));
-        topRow.addView(title, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        servicesSummaryBadge = new TextView(this);
-        servicesSummaryBadge.setText("Loading...");
-        servicesSummaryBadge.setTextSize(11);
-        servicesSummaryBadge.setTypeface(Typeface.MONOSPACE);
-        servicesSummaryBadge.setTextColor(getSuccessColor());
-        topRow.addView(servicesSummaryBadge);
-        topRow.setPadding(0, 0, 0, dp(12));
-        header.addView(topRow);
-
-        // -- Master controls row: Unified Dynamic Master Toggle + SYNC STACK -----------
-        LinearLayout masterRow = new LinearLayout(this);
-        masterRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams mrLp = new LinearLayout.LayoutParams(-1, -2);
-        mrLp.bottomMargin = dp(6);
-        masterRow.setLayoutParams(mrLp);
-
-        masterStackToggleBtn = createOutlinePixelButton("START ALL", Color.WHITE, Color.WHITE);
-        masterStackToggleBtn.setTextSize(11f);
-        masterStackToggleBtn.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        masterStackToggleBtn.setLetterSpacing(0.06f);
-        masterRow.addView(masterStackToggleBtn, new LinearLayout.LayoutParams(0, dp(44), 1.0f));
-
-        View btnGap = new View(this);
-        masterRow.addView(btnGap, new LinearLayout.LayoutParams(dp(8), 1));
-
-        Button btnSyncAll = createOutlinePixelButton("SYNC STACK", Color.parseColor("#A1A1AA"), Color.parseColor("#E4E4E7"));
-        btnSyncAll.setTextSize(11f);
-        btnSyncAll.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        btnSyncAll.setLetterSpacing(0.06f);
-        btnSyncAll.setOnClickListener(v -> syncAndAutoWireAllServices());
-        masterRow.addView(btnSyncAll, new LinearLayout.LayoutParams(0, dp(44), 1.0f));
-
-        header.addView(masterRow);
-
-        // 1dp Hairline Divider
-        View hDiv = new View(this);
-        hDiv.setBackgroundColor(Color.argb(10, 255, 255, 255));
-        LinearLayout.LayoutParams hDivLp = new LinearLayout.LayoutParams(-1, dp(1));
-        hDivLp.topMargin = dp(10);
-        header.addView(hDiv, hDivLp);
-
-        // Clean Section Header above cards with compact [+ INSTALL] and [− UNINSTALL] actions
-        LinearLayout cardsHeader = new LinearLayout(this);
-        cardsHeader.setOrientation(LinearLayout.HORIZONTAL);
-        cardsHeader.setGravity(Gravity.CENTER_VERTICAL);
-        cardsHeader.setPadding(dp(2), dp(12), dp(2), dp(2));
-
-        TextView cardsTitle = new TextView(this);
-        cardsTitle.setText("COMPANION SERVICES");
-        cardsTitle.setTextSize(11f);
-        cardsTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        cardsTitle.setLetterSpacing(0.08f);
-        cardsTitle.setTextColor(Color.parseColor("#71717A"));
-        cardsHeader.addView(cardsTitle, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        Button btnInstallBatch = createOutlinePixelButton("+ INSTALL", Color.parseColor("#38BDF8"), Color.parseColor("#38BDF8"));
-        btnInstallBatch.setTextSize(9f);
-        btnInstallBatch.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        btnInstallBatch.setPadding(dp(10), 0, dp(10), 0);
-        btnInstallBatch.setOnClickListener(v -> showSelectiveInstallDialog());
-        cardsHeader.addView(btnInstallBatch, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28)));
-
-        View batchGap = new View(this);
-        cardsHeader.addView(batchGap, new LinearLayout.LayoutParams(dp(8), 1));
-
-        Button btnUninstallBatch = createOutlinePixelButton("− UNINSTALL", Color.parseColor("#EF4444"), Color.parseColor("#EF4444"));
-        btnUninstallBatch.setTextSize(9f);
-        btnUninstallBatch.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        btnUninstallBatch.setPadding(dp(10), 0, dp(10), 0);
-        btnUninstallBatch.setOnClickListener(v -> showSelectiveUninstallDialog());
-        cardsHeader.addView(btnUninstallBatch, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(28)));
-
-        header.addView(cardsHeader);
-
-        layout.addView(header);
-
-        servicesCardsContainer = new LinearLayout(this);
-        servicesCardsContainer.setOrientation(LinearLayout.VERTICAL);
-        android.animation.LayoutTransition lt = new android.animation.LayoutTransition();
-        lt.enableTransitionType(android.animation.LayoutTransition.CHANGING);
-        lt.enableTransitionType(android.animation.LayoutTransition.APPEARING);
-        lt.enableTransitionType(android.animation.LayoutTransition.DISAPPEARING);
-        lt.setDuration(220);
-        servicesCardsContainer.setLayoutTransition(lt);
-        LinearLayout.LayoutParams scParams = new LinearLayout.LayoutParams(-1, -2);
-        scParams.topMargin = dp(10);
-        servicesCardsContainer.setLayoutParams(scParams);
-        layout.addView(servicesCardsContainer);
-
-        // Unified Torrent Download Manager directly integrated at bottom of Media Stack
-        layout.addView(buildDownloadCenterCard());
-
-        scroll.addView(layout);
-        refreshServicesTabUI();
-        refreshDownloadCenter();
-        return scroll;
-    }
-
-    private void refreshServicesTabUI() {
-        if (servicesCardsContainer == null) return;
-        servicesCardsContainer.removeAllViews();
-
-        if (!isMediaStackEnabled()) {
-            LinearLayout disabledCard = new LinearLayout(this);
-            disabledCard.setOrientation(LinearLayout.VERTICAL);
-            disabledCard.setPadding(dp(16), dp(16), dp(16), dp(16));
-            disabledCard.setBackground(createBorderedRoundedDrawable(
-                    Color.parseColor("#0C0D10"),
-                    Color.parseColor("#27272A"),
-                    dp(1),
-                    dp(12)
-            ));
-            LinearLayout.LayoutParams dcp = new LinearLayout.LayoutParams(-1, -2);
-            dcp.bottomMargin = dp(14);
-            disabledCard.setLayoutParams(dcp);
-
-            TextView dTitle = new TextView(this);
-            dTitle.setText("MEDIA STACK IS PAUSED");
-            dTitle.setTextSize(12f);
-            dTitle.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-            dTitle.setTextColor(Color.parseColor("#F59E0B"));
-            disabledCard.addView(dTitle);
-
-            TextView dSub = new TextView(this);
-            dSub.setText("Pocketfin is currently operating in standalone Jellyfin mode to conserve storage and RAM. Companion services are paused.");
-            dSub.setTextSize(10.5f);
-            dSub.setTextColor(Color.parseColor("#A1A1AA"));
-            dSub.setPadding(0, dp(4), 0, dp(12));
-            disabledCard.addView(dSub);
-
-            Button btnEnable = createPixelButton("ENABLE COMPANION SERVICES", Color.parseColor("#18191E"), Color.parseColor("#38BDF8"));
-            btnEnable.setTextSize(10f);
-            btnEnable.setOnClickListener(v -> setMediaStackEnabled(true));
-            disabledCard.addView(btnEnable, new LinearLayout.LayoutParams(-1, dp(36)));
-
-            servicesCardsContainer.addView(disabledCard);
-            return;
-        }
-
-
-        MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-        List<ManagedService> allServices = mgr.getAllServices();
-        List<ManagedService> installedServices = new java.util.ArrayList<>();
-        List<ManagedService> uninstalledServices = new java.util.ArrayList<>();
-
-        int running = 0;
-        for (ManagedService s : allServices) {
-            if ("jellyfin".equalsIgnoreCase(s.getId())) continue;
-            if (s.isInstalled()) {
-                installedServices.add(s);
-                if (s.isRunning()) {
-                    running++;
-                }
-            } else {
-                uninstalledServices.add(s);
-            }
-        }
-
-        // 1. Primary Installed Services Grid (2 Columns with 12dp Breathing Space)
-        if (installedServices.isEmpty()) {
-            LinearLayout emptyBox = new LinearLayout(this);
-            emptyBox.setOrientation(LinearLayout.VERTICAL);
-            emptyBox.setGravity(Gravity.CENTER);
-            emptyBox.setPadding(dp(16), dp(20), dp(16), dp(16));
-
-            TextView emptyTitle = new TextView(this);
-            emptyTitle.setText("NO COMPANION SERVICES INSTALLED");
-            emptyTitle.setTextSize(11f);
-            emptyTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            emptyTitle.setTextColor(Color.parseColor("#71717A"));
-            emptyBox.addView(emptyTitle);
-
-            TextView emptySub = new TextView(this);
-            emptySub.setText("Tap available services in the drawer below to install.");
-            emptySub.setTextSize(9.5f);
-            emptySub.setTextColor(Color.parseColor("#52525B"));
-            emptySub.setPadding(0, dp(4), 0, 0);
-            emptyBox.addView(emptySub);
-
-            servicesCardsContainer.addView(emptyBox);
-        } else {
-            LinearLayout currentRow = null;
-            for (int i = 0; i < installedServices.size(); i++) {
-                ManagedService s = installedServices.get(i);
-                if (i % 2 == 0) {
-                    currentRow = new LinearLayout(this);
-                    currentRow.setOrientation(LinearLayout.HORIZONTAL);
-                    currentRow.setBaselineAligned(false);
-                    LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    rowLp.bottomMargin = dp(12);
-                    currentRow.setLayoutParams(rowLp);
-                    servicesCardsContainer.addView(currentRow);
-                }
-
-                View card = buildIndividualServiceCard(s);
-                LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
-                card.setLayoutParams(cardLp);
-                if (currentRow != null) {
-                    currentRow.addView(card);
-                }
-
-                if (i % 2 == 0) {
-                    View spacer = new View(this);
-                    if (currentRow != null) {
-                        currentRow.addView(spacer, new LinearLayout.LayoutParams(dp(12), 1));
-                    }
-                }
-            }
-
-            if (installedServices.size() % 2 != 0 && currentRow != null) {
-                View emptySpacer = new View(this);
-                currentRow.addView(emptySpacer, new LinearLayout.LayoutParams(0, 1, 1.0f));
-            }
-        }
-
-        // 2. Uninstalled Services Collapsible Drawer (Grayed Out)
-        if (!uninstalledServices.isEmpty()) {
-            LinearLayout drawerLayout = new LinearLayout(this);
-            drawerLayout.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(-1, -2);
-            dLp.topMargin = dp(14);
-            dLp.bottomMargin = dp(8);
-            drawerLayout.setLayoutParams(dLp);
-
-            // Drawer Header Row
-            LinearLayout drawerHeader = new LinearLayout(this);
-            drawerHeader.setOrientation(LinearLayout.HORIZONTAL);
-            drawerHeader.setGravity(Gravity.CENTER_VERTICAL);
-            drawerHeader.setPadding(dp(4), dp(8), dp(4), dp(8));
-            drawerHeader.setClickable(true);
-            drawerHeader.setFocusable(true);
-
-            TextView drawerTitle = new TextView(this);
-            drawerTitle.setText("AVAILABLE SERVICES (" + uninstalledServices.size() + ")");
-            drawerTitle.setTextSize(11f);
-            drawerTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            drawerTitle.setLetterSpacing(0.08f);
-            drawerTitle.setTextColor(Color.parseColor("#71717A"));
-            drawerHeader.addView(drawerTitle, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-            ImageView chevron = new ImageView(this);
-            chevron.setImageResource(R.drawable.ic_chevron_down);
-            chevron.setColorFilter(Color.parseColor("#71717A"));
-            chevron.setRotation(isAvailableServicesDrawerOpen ? 180f : 0f);
-            drawerHeader.addView(chevron, new LinearLayout.LayoutParams(dp(18), dp(18)));
-
-            drawerLayout.addView(drawerHeader);
-
-            // Drawer Content Grid
-            LinearLayout drawerContent = new LinearLayout(this);
-            drawerContent.setOrientation(LinearLayout.VERTICAL);
-            drawerContent.setVisibility(isAvailableServicesDrawerOpen ? View.VISIBLE : View.GONE);
-            LinearLayout.LayoutParams dcLp = new LinearLayout.LayoutParams(-1, -2);
-            dcLp.topMargin = dp(10);
-            drawerContent.setLayoutParams(dcLp);
-
-            LinearLayout unRow = null;
-            for (int i = 0; i < uninstalledServices.size(); i++) {
-                ManagedService s = uninstalledServices.get(i);
-                if (i % 2 == 0) {
-                    unRow = new LinearLayout(this);
-                    unRow.setOrientation(LinearLayout.HORIZONTAL);
-                    unRow.setBaselineAligned(false);
-                    LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                    rowLp.bottomMargin = dp(12);
-                    unRow.setLayoutParams(rowLp);
-                    drawerContent.addView(unRow);
-                }
-
-                View card = buildIndividualServiceCard(s);
-                LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
-                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
-                card.setLayoutParams(cardLp);
-                if (unRow != null) {
-                    unRow.addView(card);
-                }
-
-                if (i % 2 == 0) {
-                    View spacer = new View(this);
-                    if (unRow != null) {
-                        unRow.addView(spacer, new LinearLayout.LayoutParams(dp(12), 1));
-                    }
-                }
-            }
-
-            if (uninstalledServices.size() % 2 != 0 && unRow != null) {
-                View emptySpacer = new View(this);
-                unRow.addView(emptySpacer, new LinearLayout.LayoutParams(0, 1, 1.0f));
-            }
-
-            drawerLayout.addView(drawerContent);
-
-            drawerHeader.setOnClickListener(v -> {
-                isAvailableServicesDrawerOpen = !isAvailableServicesDrawerOpen;
-                drawerContent.setVisibility(isAvailableServicesDrawerOpen ? View.VISIBLE : View.GONE);
-                chevron.animate().rotation(isAvailableServicesDrawerOpen ? 180f : 0f).setDuration(200).start();
-            });
-
-            servicesCardsContainer.addView(drawerLayout);
-        }
-
-        if (servicesSummaryBadge != null) {
-            servicesSummaryBadge.setText(running + " / " + installedServices.size() + " Active");
-            servicesSummaryBadge.setTextColor(running > 0 ? Color.WHITE : Color.parseColor("#71717A"));
-        }
-
-        boolean anyActive = false;
-        for (ManagedService s : installedServices) {
-            if (s.isRunning() || s.isStarting()) {
-                anyActive = true;
-                break;
-            }
-        }
-
-        if (masterStackToggleBtn != null) {
-            if (anyActive) {
-                masterStackToggleBtn.setText("STOP ALL");
-                applyOutlineButtonStyle(masterStackToggleBtn, Color.parseColor("#E11D48"), Color.parseColor("#E11D48"));
-                masterStackToggleBtn.setOnClickListener(v -> {
-                    Toast.makeText(this, "Stopping companion media stack...", Toast.LENGTH_SHORT).show();
-                    MediaServiceManager.getInstance(this).stopCompanionServices();
-                    mainHandler.postDelayed(() -> {
-                        MediaServiceManager.getInstance(this).reconcileRunningServices();
-                        refreshServicesTabUI();
-                        refreshHomeServicesBadge();
-                    }, 2000);
-                });
-            } else {
-                masterStackToggleBtn.setText("START ALL");
-                applyOutlineButtonStyle(masterStackToggleBtn, Color.WHITE, Color.WHITE);
-                masterStackToggleBtn.setOnClickListener(v -> {
-                    Toast.makeText(this, "Starting companion media stack...", Toast.LENGTH_SHORT).show();
-                    for (ManagedService is : installedServices) {
-                        if (!is.isRunning() && !is.isStarting()) {
-                            mgr.startServiceByUser(is.getId());
-                        }
-                    }
-                    mainHandler.postDelayed(() -> {
-                        MediaServiceManager.getInstance(this).reconcileRunningServices();
-                        refreshServicesTabUI();
-                        refreshHomeServicesBadge();
-                    }, 3500);
-                });
-            }
-        }
-        com.fishbowl.app.widget.FishbowlWidgetProvider.updateAllWidgets(this);
-    }
-
     private TextView createOledTextContent(String msg) {
         TextView tv = new TextView(this);
         tv.setText(msg);
@@ -4668,971 +2981,6 @@ public final class FishbowlActivity extends AppCompatActivity
         tv.setTextColor(Color.parseColor("#D4D4D8"));
         tv.setPadding(0, dp(6), 0, 0);
         return tv;
-    }
-
-    private View buildIndividualServiceCard(ManagedService svc) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(12), dp(11), dp(12), dp(11));
-
-        String id = svc.getId().toLowerCase(Locale.ROOT);
-        boolean isJellyfin = "jellyfin".equals(id);
-        boolean isRunning;
-        boolean isStarting;
-        int iconTintColor;
-        String stText = "OFF";
-        int stColor = Color.parseColor("#71717A");
-
-        if (isJellyfin) {
-            JellyfinController.State js = controller != null ? controller.getState() : JellyfinController.State.STOPPED;
-            isRunning = (js == JellyfinController.State.RUNNING);
-            isStarting = (js == JellyfinController.State.STARTING || js == JellyfinController.State.INITIALIZING);
-            switch (js) {
-                case RUNNING:
-                    iconTintColor = getServiceBrandColor("jellyfin");
-                    stText = "RUNNING";
-                    stColor = Color.parseColor("#34D399");
-                    break;
-                case STARTING:
-                case INITIALIZING:
-                    iconTintColor = getWarningColor();
-                    stText = "STARTING";
-                    stColor = getWarningColor();
-                    break;
-                case CRASHED:
-                case FAILED:
-                case CRASH_LOOP:
-                    iconTintColor = getDangerColor();
-                    stText = "FAILED";
-                    stColor = getDangerColor();
-                    break;
-                default:
-                    iconTintColor = Color.WHITE;
-                    stText = "OFF";
-                    stColor = Color.parseColor("#71717A");
-                    break;
-            }
-        } else {
-            isRunning = svc.isRunning();
-            isStarting = svc.isStarting();
-            iconTintColor = getServiceBrandTintColor(svc.getId(), svc.getState());
-            if (svc.isBlocked()) {
-                stText = "BLOCKED";
-                stColor = getDangerColor();
-            } else if (svc.getState() == com.fishbowl.app.model.ServiceState.FAILED
-                    || svc.getState() == com.fishbowl.app.model.ServiceState.ERROR
-                    || svc.getState() == com.fishbowl.app.model.ServiceState.CRASH_LOOP_PROTECTION
-                    || svc.getState() == com.fishbowl.app.model.ServiceState.UNHEALTHY) {
-                stText = svc.getState() == com.fishbowl.app.model.ServiceState.CRASH_LOOP_PROTECTION ? "CRASH LOOP" : "FAILED";
-                stColor = getDangerColor();
-            } else if (isRunning) {
-                stText = "RUNNING";
-                stColor = Color.parseColor("#34D399");
-            } else if (svc.getState() == com.fishbowl.app.model.ServiceState.RECOVERING) {
-                stText = "RETRYING";
-                stColor = Color.parseColor("#FB923C");
-            } else if (isStarting) {
-                stText = "WAIT";
-                stColor = getWarningColor();
-            } else if (svc.isInstalled()) {
-                stText = "OFF";
-                stColor = Color.parseColor("#71717A");
-            } else {
-                stText = "AVAILABLE";
-                stColor = Color.parseColor("#52525B");
-            }
-        }
-
-        boolean installed = isJellyfin || svc.isInstalled();
-
-        if (!installed) {
-            card.setBackground(createBorderedRoundedDrawable(Color.parseColor("#060608"), Color.parseColor("#1C1C20"), dp(1), dp(10)));
-            card.setAlpha(0.55f);
-        } else {
-            card.setBackground(createBorderedRoundedDrawable(Color.BLACK, Color.parseColor("#27272A"), dp(1), dp(10)));
-            card.setAlpha(1.0f);
-        }
-
-        card.setClickable(true);
-        card.setFocusable(true);
-        card.setOnClickListener(v -> {
-            if (installed) {
-                showServiceDetailsModal(svc);
-            } else {
-                showServiceInstallCompatibilityDialog(svc);
-            }
-        });
-        card.setOnLongClickListener(v -> {
-            showServiceDetailsModal(svc);
-            return true;
-        });
-
-        // 1. Top Header Row: Icon + Name / Version + Status Badge
-        LinearLayout top = new LinearLayout(this);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setOnClickListener(v -> card.performClick());
-        top.setOnLongClickListener(v -> {
-            showServiceDetailsModal(svc);
-            return true;
-        });
-
-        ImageView iconView = new ImageView(this);
-        iconView.setImageResource(getServiceIconRes(id));
-        iconView.setColorFilter(iconTintColor);
-        top.addView(iconView, new LinearLayout.LayoutParams(dp(22), dp(22)));
-
-        View spIcon = new View(this);
-        top.addView(spIcon, new LinearLayout.LayoutParams(dp(8), 1));
-
-        LinearLayout titleCol = new LinearLayout(this);
-        titleCol.setOrientation(LinearLayout.VERTICAL);
-
-        LinearLayout nameRow = new LinearLayout(this);
-        nameRow.setOrientation(LinearLayout.HORIZONTAL);
-        nameRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        TextView name = new TextView(this);
-        name.setText(svc.getDisplayName());
-        name.setTextSize(12.5f);
-        name.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        name.setTextColor(installed ? Color.parseColor("#F4F4F5") : Color.parseColor("#A1A1AA"));
-        name.setSingleLine(true);
-        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        nameRow.addView(name);
-
-        TextView verTag = new TextView(this);
-        verTag.setText(" v" + svc.getManifest().getVersion());
-        verTag.setTextSize(8.5f);
-        verTag.setTypeface(Typeface.MONOSPACE);
-        verTag.setTextColor(Color.parseColor("#71717A"));
-        nameRow.addView(verTag);
-
-        titleCol.addView(nameRow);
-        top.addView(titleCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        TextView stateBadge = new TextView(this);
-        stateBadge.setText("● " + stText);
-        stateBadge.setTextSize(8.5f);
-        stateBadge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        stateBadge.setTextColor(stColor);
-        top.addView(stateBadge);
-
-        card.addView(top);
-
-        // 2. Compact Endpoint / IP Row
-        int defaultPort = svc.getManifest().getDefaultPort();
-        String webPath = svc.getManifest().getWebPath();
-        if (webPath == null) webPath = "/";
-        String localUrl = "http://127.0.0.1:" + defaultPort + (webPath.equals("/") ? "" : webPath);
-        String rawLanIp = getRawLanIp();
-        String lanUrl = (rawLanIp != null) ? "http://" + rawLanIp + ":" + defaultPort + (webPath.equals("/") ? "" : webPath) : null;
-        final String finalCopyUrl = lanUrl != null ? lanUrl : localUrl;
-
-        LinearLayout epRow = new LinearLayout(this);
-        epRow.setOrientation(LinearLayout.HORIZONTAL);
-        epRow.setGravity(Gravity.CENTER);
-        epRow.setPadding(dp(4), dp(4), dp(4), dp(4));
-        epRow.setClickable(true);
-        epRow.setFocusable(true);
-        epRow.setOnClickListener(v -> copyUrlToClipboard(svc.getDisplayName() + " URL", finalCopyUrl));
-        epRow.setOnLongClickListener(v -> {
-            showServiceDetailsModal(svc);
-            return true;
-        });
-        LinearLayout.LayoutParams epLp = new LinearLayout.LayoutParams(-1, -2);
-        epLp.topMargin = dp(6);
-        epLp.bottomMargin = dp(6);
-        epRow.setLayoutParams(epLp);
-
-        TextView epText = new TextView(this);
-        epText.setText(lanUrl != null ? rawLanIp + ":" + defaultPort : "127.0.0.1:" + defaultPort);
-        epText.setTextSize(10.5f);
-        epText.setTypeface(Typeface.create(Typeface.MONOSPACE, Typeface.BOLD));
-        epText.setTextColor(installed ? Color.WHITE : Color.parseColor("#71717A"));
-        epText.setGravity(Gravity.CENTER);
-        epText.setSingleLine(true);
-        epText.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        epRow.addView(epText, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, -2));
-
-        card.addView(epRow);
-
-        // 3. Compact Bottom Action Row (Single Row, Adaptive)
-        LinearLayout bottomRow = new LinearLayout(this);
-        bottomRow.setOrientation(LinearLayout.HORIZONTAL);
-        bottomRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(-1, dp(32));
-        brLp.topMargin = dp(2);
-        bottomRow.setLayoutParams(brLp);
-
-        if (svc.isBlocked()) {
-            Button btnBlocked = createOutlinePixelButton("INCOMPATIBLE", Color.parseColor("#3F3F46"), Color.parseColor("#71717A"));
-            btnBlocked.setTextSize(9f);
-            btnBlocked.setEnabled(false);
-            bottomRow.addView(btnBlocked, new LinearLayout.LayoutParams(-1, -1));
-        } else if (!installed) {
-            Button btnInstall = createOutlinePixelButton("INSTALL", Color.parseColor("#3F3F46"), Color.parseColor("#D4D4D8"));
-            btnInstall.setTextSize(9.5f);
-            btnInstall.setOnClickListener(v -> showServiceInstallCompatibilityDialog(svc));
-            bottomRow.addView(btnInstall, new LinearLayout.LayoutParams(-1, -1));
-        } else if (svc.getState() == com.fishbowl.app.model.ServiceState.CRASH_LOOP_PROTECTION) {
-            Button btnReset = createOutlinePixelButton("RESET CRASH LOOP", Color.parseColor("#E11D48"), Color.parseColor("#E11D48"));
-            btnReset.setTextSize(9f);
-            btnReset.setOnClickListener(v -> {
-                MediaServiceManager.getInstance(this).resetCrashLoop(svc.getId());
-                refreshServicesTabUI();
-                refreshHomeServicesBadge();
-            });
-            bottomRow.addView(btnReset, new LinearLayout.LayoutParams(-1, -1));
-        } else if (!isRunning) {
-            String startLabel = (svc.getState() == com.fishbowl.app.model.ServiceState.RECOVERING) ? "RETRY NOW" : "START";
-            Button btnStart = createOutlinePixelButton(startLabel, Color.WHITE, Color.WHITE);
-            btnStart.setTextSize(9.5f);
-            btnStart.setOnClickListener(v -> {
-                if (isJellyfin) {
-                    triggerServerAction(JellyfinServerService.ACTION_START);
-                } else {
-                    MediaServiceManager.getInstance(this).startServiceByUser(svc.getId());
-                }
-                mainHandler.postDelayed(() -> {
-                    refreshServicesTabUI();
-                    refreshHomeServicesBadge();
-                }, 500);
-            });
-            bottomRow.addView(btnStart, new LinearLayout.LayoutParams(-1, -1));
-        } else {
-            Button btnWeb = createPixelButton("WEB UI", Color.WHITE, Color.BLACK);
-            btnWeb.setTextSize(9f);
-            btnWeb.setOnClickListener(v -> openServiceWeb(svc));
-            bottomRow.addView(btnWeb, new LinearLayout.LayoutParams(0, -1, 1.15f));
-
-            View spB1 = new View(this);
-            bottomRow.addView(spB1, new LinearLayout.LayoutParams(dp(6), 1));
-
-            Button btnStop = createOutlinePixelButton("STOP", Color.parseColor("#E11D48"), Color.parseColor("#E11D48"));
-            btnStop.setTextSize(9f);
-            btnStop.setOnClickListener(v -> {
-                if (isJellyfin) {
-                    controller.stop();
-                    triggerServerAction(JellyfinServerService.ACTION_STOP);
-                } else {
-                    MediaServiceManager.getInstance(this).stopService(svc.getId());
-                }
-                mainHandler.postDelayed(() -> {
-                    refreshServicesTabUI();
-                    refreshHomeServicesBadge();
-                }, 500);
-            });
-            bottomRow.addView(btnStop, new LinearLayout.LayoutParams(0, -1, 0.95f));
-        }
-
-        card.addView(bottomRow);
-        return card;
-    }
-
-    private void showServiceDetailsModal(ManagedService svc) {
-        Dialog d = new Dialog(this);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setBackground(createBorderedRoundedDrawable(Color.BLACK, Color.parseColor("#27272A"), dp(1), dp(14)));
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(18), dp(18), dp(18));
-        scroll.addView(root);
-
-        String id = svc.getId().toLowerCase(Locale.ROOT);
-        boolean isJellyfin = "jellyfin".equalsIgnoreCase(id);
-        boolean isRunning = isJellyfin ? (controller != null && controller.getState() == JellyfinController.State.RUNNING) : svc.isRunning();
-        boolean installed = isJellyfin || svc.isInstalled();
-
-        // 1. Header: Icon + Title + Version + Category + Status Badge
-        LinearLayout headerRow = new LinearLayout(this);
-        headerRow.setOrientation(LinearLayout.HORIZONTAL);
-        headerRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(getServiceIconRes(id));
-        icon.setColorFilter(getServiceBrandColor(id));
-        headerRow.addView(icon, new LinearLayout.LayoutParams(dp(32), dp(32)));
-
-        View spH = new View(this);
-        headerRow.addView(spH, new LinearLayout.LayoutParams(dp(10), 1));
-
-        LinearLayout titleCol = new LinearLayout(this);
-        titleCol.setOrientation(LinearLayout.VERTICAL);
-
-        TextView title = new TextView(this);
-        title.setText(svc.getDisplayName().toUpperCase(Locale.ROOT));
-        title.setTextSize(15f);
-        title.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        title.setTextColor(Color.WHITE);
-        titleCol.addView(title);
-
-        TextView subTitle = new TextView(this);
-        subTitle.setText("v" + svc.getManifest().getVersion());
-        subTitle.setTextSize(9.5f);
-        subTitle.setTypeface(Typeface.MONOSPACE);
-        subTitle.setTextColor(Color.parseColor("#71717A"));
-        subTitle.setPadding(0, dp(1), 0, 0);
-        titleCol.addView(subTitle);
-
-        headerRow.addView(titleCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        TextView stateBadge = new TextView(this);
-        String stBadgeText;
-        int stBadgeColor;
-        if (svc.isBlocked()) {
-            stBadgeText = "● BLOCKED";
-            stBadgeColor = getDangerColor();
-        } else if (svc.getState() == com.fishbowl.app.model.ServiceState.CRASH_LOOP_PROTECTION) {
-            stBadgeText = "● CRASH LOOP";
-            stBadgeColor = getDangerColor();
-        } else if (svc.getState() == com.fishbowl.app.model.ServiceState.ERROR || svc.getState() == com.fishbowl.app.model.ServiceState.FAILED) {
-            stBadgeText = "● ERROR";
-            stBadgeColor = getDangerColor();
-        } else if (svc.getState() == com.fishbowl.app.model.ServiceState.RECOVERING) {
-            stBadgeText = "● RETRYING";
-            stBadgeColor = Color.parseColor("#FB923C");
-        } else if (svc.isStarting()) {
-            stBadgeText = "● STARTING";
-            stBadgeColor = getWarningColor();
-        } else if (isRunning) {
-            stBadgeText = "● RUNNING";
-            stBadgeColor = Color.parseColor("#34D399");
-        } else if (installed) {
-            stBadgeText = "● STOPPED";
-            stBadgeColor = Color.parseColor("#71717A");
-        } else {
-            stBadgeText = "● AVAILABLE";
-            stBadgeColor = Color.parseColor("#38BDF8");
-        }
-        stateBadge.setText(stBadgeText);
-        stateBadge.setTextSize(9f);
-        stateBadge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        stateBadge.setTextColor(stBadgeColor);
-        stateBadge.setPadding(dp(8), dp(4), dp(8), dp(4));
-        stateBadge.setBackground(createBorderedRoundedDrawable(Color.BLACK, stBadgeColor, dp(1), dp(4)));
-        headerRow.addView(stateBadge);
-
-        root.addView(headerRow);
-
-        if (!isJellyfin && svc.getLastError() != null && !svc.getLastError().trim().isEmpty() && !isRunning) {
-            LinearLayout errBox = new LinearLayout(this);
-            errBox.setOrientation(LinearLayout.VERTICAL);
-            errBox.setPadding(dp(12), dp(10), dp(12), dp(10));
-            errBox.setBackground(createBorderedRoundedDrawable(Color.parseColor("#1C0A0E"), Color.parseColor("#E11D48"), dp(1), dp(8)));
-            LinearLayout.LayoutParams ebLp = new LinearLayout.LayoutParams(-1, -2);
-            ebLp.topMargin = dp(10);
-            errBox.setLayoutParams(ebLp);
-
-            TextView errTitle = new TextView(this);
-            errTitle.setText("DIAGNOSTIC NOTICE");
-            errTitle.setTextSize(9f);
-            errTitle.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            errTitle.setTextColor(Color.parseColor("#FB7185"));
-            errBox.addView(errTitle);
-
-            TextView errDesc = new TextView(this);
-            errDesc.setText(svc.getLastError());
-            errDesc.setTextSize(10f);
-            errDesc.setTypeface(Typeface.MONOSPACE);
-            errDesc.setTextColor(Color.parseColor("#FECDD3"));
-            errDesc.setPadding(0, dp(2), 0, 0);
-            errBox.addView(errDesc);
-
-            root.addView(errBox);
-        }
-
-        // Divider
-        View div1 = new View(this);
-        div1.setBackgroundColor(Color.parseColor("#18181B"));
-        LinearLayout.LayoutParams d1Lp = new LinearLayout.LayoutParams(-1, dp(1));
-        d1Lp.topMargin = dp(12);
-        d1Lp.bottomMargin = dp(12);
-        root.addView(div1, d1Lp);
-
-        // 2. Single Unified Info Card
-        LinearLayout infoBox = new LinearLayout(this);
-        infoBox.setOrientation(LinearLayout.VERTICAL);
-        infoBox.setPadding(dp(14), dp(12), dp(14), dp(12));
-        infoBox.setBackground(createBorderedRoundedDrawable(Color.parseColor("#09090B"), Color.parseColor("#27272A"), dp(1), dp(8)));
-        LinearLayout.LayoutParams ibLp = new LinearLayout.LayoutParams(-1, -2);
-        ibLp.bottomMargin = dp(16);
-        infoBox.setLayoutParams(ibLp);
-
-        // Item A: URL / Endpoints (All available LAN endpoints + Local Loopback)
-        int defaultPort = svc.getManifest().getDefaultPort();
-        String webPath = svc.getManifest().getWebPath();
-        if (webPath == null) webPath = "/";
-        String localUrl = "http://127.0.0.1:" + defaultPort + (webPath.equals("/") ? "" : webPath);
-
-        TextView lblUrl = new TextView(this);
-        lblUrl.setText("NETWORK & LAN ACCESS URLS");
-        lblUrl.setTextSize(8.5f);
-        lblUrl.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        lblUrl.setTextColor(Color.parseColor("#71717A"));
-        infoBox.addView(lblUrl);
-
-        java.util.List<NetworkUtils.LanEndpoint> endpoints = NetworkUtils.getAllAvailableLanEndpoints();
-        if (endpoints != null && !endpoints.isEmpty()) {
-            for (NetworkUtils.LanEndpoint ep : endpoints) {
-                String epUrl = ep.getUrl(defaultPort, webPath);
-
-                LinearLayout urlRow = new LinearLayout(this);
-                urlRow.setOrientation(LinearLayout.HORIZONTAL);
-                urlRow.setGravity(Gravity.CENTER_VERTICAL);
-                urlRow.setPadding(0, dp(2), 0, dp(4));
-
-                TextView lblBadge = new TextView(this);
-                lblBadge.setText(ep.label.toUpperCase(Locale.ROOT));
-                lblBadge.setTextSize(7.5f);
-                lblBadge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-                lblBadge.setTextColor(Color.parseColor("#38BDF8"));
-                lblBadge.setPadding(dp(4), dp(2), dp(4), dp(2));
-                lblBadge.setBackground(createBorderedRoundedDrawable(Color.parseColor("#0C2333"), Color.parseColor("#0284C7"), dp(1), dp(3)));
-                LinearLayout.LayoutParams badgeLp = new LinearLayout.LayoutParams(-2, -2);
-                badgeLp.rightMargin = dp(6);
-                urlRow.addView(lblBadge, badgeLp);
-
-                TextView valUrl = new TextView(this);
-                valUrl.setText(epUrl);
-                valUrl.setTextSize(10f);
-                valUrl.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-                valUrl.setTextColor(Color.WHITE);
-                valUrl.setSingleLine(true);
-                valUrl.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-                urlRow.addView(valUrl, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-                TextView btnCopyUrl = new TextView(this);
-                btnCopyUrl.setText("COPY");
-                btnCopyUrl.setTextSize(9f);
-                btnCopyUrl.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-                btnCopyUrl.setTextColor(Color.parseColor("#38BDF8"));
-                btnCopyUrl.setPadding(dp(8), dp(4), dp(4), dp(4));
-                btnCopyUrl.setClickable(true);
-                btnCopyUrl.setFocusable(true);
-                btnCopyUrl.setOnClickListener(v -> copyUrlToClipboard(svc.getDisplayName() + " " + ep.label + " URL", epUrl));
-                urlRow.addView(btnCopyUrl);
-
-                infoBox.addView(urlRow);
-            }
-        }
-
-        // Always show Local Loopback (127.0.0.1)
-        LinearLayout localRow = new LinearLayout(this);
-        localRow.setOrientation(LinearLayout.HORIZONTAL);
-        localRow.setGravity(Gravity.CENTER_VERTICAL);
-        localRow.setPadding(0, dp(2), 0, dp(4));
-
-        TextView lblLocal = new TextView(this);
-        lblLocal.setText("LOCAL");
-        lblLocal.setTextSize(7.5f);
-        lblLocal.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        lblLocal.setTextColor(Color.parseColor("#94A3B8"));
-        lblLocal.setPadding(dp(4), dp(2), dp(4), dp(2));
-        lblLocal.setBackground(createBorderedRoundedDrawable(Color.parseColor("#1E293B"), Color.parseColor("#475569"), dp(1), dp(3)));
-        LinearLayout.LayoutParams localBadgeLp = new LinearLayout.LayoutParams(-2, -2);
-        localBadgeLp.rightMargin = dp(6);
-        localRow.addView(lblLocal, localBadgeLp);
-
-        TextView valLocalUrl = new TextView(this);
-        valLocalUrl.setText(localUrl);
-        valLocalUrl.setTextSize(10f);
-        valLocalUrl.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        valLocalUrl.setTextColor(Color.WHITE);
-        valLocalUrl.setSingleLine(true);
-        valLocalUrl.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        localRow.addView(valLocalUrl, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        TextView btnCopyLocal = new TextView(this);
-        btnCopyLocal.setText("COPY");
-        btnCopyLocal.setTextSize(9f);
-        btnCopyLocal.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        btnCopyLocal.setTextColor(Color.parseColor("#38BDF8"));
-        btnCopyLocal.setPadding(dp(8), dp(4), dp(4), dp(4));
-        btnCopyLocal.setClickable(true);
-        btnCopyLocal.setFocusable(true);
-        btnCopyLocal.setOnClickListener(v -> copyUrlToClipboard(svc.getDisplayName() + " Local URL", localUrl));
-        localRow.addView(btnCopyLocal);
-
-        infoBox.addView(localRow);
-
-        TextView sopNotice = new TextView(this);
-        sopNotice.setText("Note: Browsers isolate cookies per IP/host (Same-Origin Policy). Logging in on USB/Wi-Fi IP does not transfer to 127.0.0.1 or other IPs.");
-        sopNotice.setTextSize(8f);
-        sopNotice.setTypeface(Typeface.MONOSPACE);
-        sopNotice.setTextColor(Color.parseColor("#71717A"));
-        sopNotice.setPadding(0, dp(2), 0, dp(6));
-        infoBox.addView(sopNotice);
-
-        // Item B: Credentials / API Key
-        String credVal;
-        final String copyCredVal;
-        if ("jellyfin".equalsIgnoreCase(id)) {
-            credVal = "Admin account created during initial setup";
-            copyCredVal = "http://127.0.0.1:8096";
-        } else if ("transmission".equalsIgnoreCase(id)) {
-            credVal = "Username: fishbowl  |  Password: fishbowl";
-            copyCredVal = "User: fishbowl | Password: fishbowl";
-        } else if ("seerr".equalsIgnoreCase(id)) {
-            String seerrKey = MediaServiceManager.getInstance(this).getServiceApiKey("seerr");
-            if (seerrKey != null && !seerrKey.trim().isEmpty()) {
-                credVal = "API Key: " + seerrKey + "\n(Or Jellyfin SSO Admin user)";
-                copyCredVal = seerrKey;
-            } else {
-                credVal = "Jellyfin Single Sign-On (Admin user)";
-                copyCredVal = "http://127.0.0.1:5055";
-            }
-        } else {
-            String apiKey = MediaServiceManager.getInstance(this).getServiceApiKey(id);
-            if (apiKey != null && !apiKey.isEmpty()) {
-                credVal = "API Key: " + apiKey;
-                copyCredVal = apiKey;
-            } else {
-                credVal = "Zero-Auth (Auto-generated on startup)";
-                copyCredVal = "http://127.0.0.1:" + svc.getManifest().getDefaultPort();
-            }
-        }
-
-        View divInfo1 = new View(this);
-        divInfo1.setBackgroundColor(Color.parseColor("#18181B"));
-        infoBox.addView(divInfo1, new LinearLayout.LayoutParams(-1, dp(1)));
-
-        TextView lblCred = new TextView(this);
-        lblCred.setText("CREDENTIALS / AUTHENTICATION");
-        lblCred.setTextSize(8.5f);
-        lblCred.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        lblCred.setTextColor(Color.parseColor("#71717A"));
-        lblCred.setPadding(0, dp(8), 0, 0);
-        infoBox.addView(lblCred);
-
-        LinearLayout credRow = new LinearLayout(this);
-        credRow.setOrientation(LinearLayout.HORIZONTAL);
-        credRow.setGravity(Gravity.CENTER_VERTICAL);
-        credRow.setPadding(0, dp(2), 0, dp(8));
-
-        TextView valCred = new TextView(this);
-        valCred.setText(credVal);
-        valCred.setTextSize(10f);
-        valCred.setTypeface(Typeface.MONOSPACE);
-        valCred.setTextColor(Color.parseColor("#D4D4D8"));
-        valCred.setSingleLine(true);
-        valCred.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        credRow.addView(valCred, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        TextView btnCopyCred = new TextView(this);
-        btnCopyCred.setText("COPY");
-        btnCopyCred.setTextSize(9f);
-        btnCopyCred.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        btnCopyCred.setTextColor(Color.parseColor("#38BDF8"));
-        btnCopyCred.setPadding(dp(8), dp(4), dp(4), dp(4));
-        btnCopyCred.setClickable(true);
-        btnCopyCred.setFocusable(true);
-        btnCopyCred.setOnClickListener(v -> copyUrlToClipboard(svc.getDisplayName() + " Credentials", copyCredVal));
-        credRow.addView(btnCopyCred);
-
-        infoBox.addView(credRow);
-
-        // Item C: Status & Storage
-        View divInfo2 = new View(this);
-        divInfo2.setBackgroundColor(Color.parseColor("#18181B"));
-        infoBox.addView(divInfo2, new LinearLayout.LayoutParams(-1, dp(1)));
-
-        TextView lblFoot = new TextView(this);
-        lblFoot.setText("STATUS & STORAGE");
-        lblFoot.setTextSize(8.5f);
-        lblFoot.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        lblFoot.setTextColor(Color.parseColor("#71717A"));
-        lblFoot.setPadding(0, dp(8), 0, 0);
-        infoBox.addView(lblFoot);
-
-        File instDir = new File(svc.getManifest().getInstallDir());
-        File confDir = new File(svc.getManifest().getConfigDir());
-        long binBytes = calculateDirSize(instDir);
-        long cfgBytes = calculateDirSize(confDir);
-        String footStr = installed ?
-                ("Port: " + defaultPort + " • Size: " + MediaStorageManager.formatBytes(binBytes + cfgBytes)) :
-                ("Port: " + defaultPort + " • Est. Size: ~" + svc.getManifest().getStorageRequiredMb() + " MB");
-
-        File mediaTargetDir = null;
-        if ("radarr".equalsIgnoreCase(id)) {
-            mediaTargetDir = MediaStorageManager.getInstance(this).getMoviesDir();
-        } else if ("sonarr".equalsIgnoreCase(id)) {
-            mediaTargetDir = MediaStorageManager.getInstance(this).getTvDir();
-        } else if ("lidarr".equalsIgnoreCase(id)) {
-            mediaTargetDir = MediaStorageManager.getInstance(this).getMusicDir();
-        } else if ("transmission".equalsIgnoreCase(id)) {
-            mediaTargetDir = MediaStorageManager.getInstance(this).getDownloadsDir();
-        } else if ("jellyfin".equalsIgnoreCase(id)) {
-            mediaTargetDir = MediaStorageManager.getInstance(this).getMediaRoot();
-        }
-
-        if (mediaTargetDir != null) {
-            footStr += "\nPath: " + mediaTargetDir.getAbsolutePath();
-        }
-
-        TextView valFoot = new TextView(this);
-        valFoot.setText(footStr);
-        valFoot.setTextSize(10f);
-        valFoot.setTypeface(Typeface.MONOSPACE);
-        valFoot.setTextColor(Color.parseColor("#D4D4D8"));
-        valFoot.setPadding(0, dp(2), 0, dp(2));
-        infoBox.addView(valFoot);
-
-        root.addView(infoBox);
-
-        // 7. Modal Bottom Action Buttons Row
-        LinearLayout actionRow = new LinearLayout(this);
-        actionRow.setOrientation(LinearLayout.HORIZONTAL);
-        actionRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams aLp = new LinearLayout.LayoutParams(-1, -2);
-        aLp.topMargin = dp(4);
-        actionRow.setLayoutParams(aLp);
-
-        if (!installed) {
-            Button btnInstall = createPixelButton("INSTALL", Color.WHITE, Color.BLACK);
-            btnInstall.setTextSize(10f);
-            btnInstall.setOnClickListener(v -> {
-                d.dismiss();
-                showServiceInstallCompatibilityDialog(svc);
-            });
-            actionRow.addView(btnInstall, new LinearLayout.LayoutParams(0, dp(36), 1.0f));
-        } else {
-            if (isRunning) {
-                Button btnWeb = createPixelButton("WEB UI", Color.WHITE, Color.BLACK);
-                btnWeb.setTextSize(10f);
-                btnWeb.setOnClickListener(v -> {
-                    d.dismiss();
-                    openServiceWeb(svc);
-                });
-                actionRow.addView(btnWeb, new LinearLayout.LayoutParams(0, dp(36), 1.0f));
-
-                View spB1 = new View(this);
-                actionRow.addView(spB1, new LinearLayout.LayoutParams(dp(6), 1));
-
-                Button btnStop = createOutlinePixelButton("STOP", Color.parseColor("#E11D48"), Color.parseColor("#E11D48"));
-                btnStop.setTextSize(10f);
-                btnStop.setOnClickListener(v -> {
-                    d.dismiss();
-                    if (isJellyfin) {
-                        controller.stop();
-                        triggerServerAction(JellyfinServerService.ACTION_STOP);
-                    } else {
-                        MediaServiceManager.getInstance(this).stopService(svc.getId());
-                    }
-                    mainHandler.postDelayed(() -> {
-                        refreshServicesTabUI();
-                        refreshHomeServicesBadge();
-                    }, 500);
-                });
-                actionRow.addView(btnStop, new LinearLayout.LayoutParams(0, dp(36), 1.0f));
-            } else {
-                Button btnStart = createOutlinePixelButton("START", Color.WHITE, Color.WHITE);
-                btnStart.setTextSize(10f);
-                btnStart.setOnClickListener(v -> {
-                    d.dismiss();
-                    if (isJellyfin) {
-                        triggerServerAction(JellyfinServerService.ACTION_START);
-                    } else {
-                        MediaServiceManager.getInstance(this).startServiceByUser(svc.getId());
-                    }
-                    mainHandler.postDelayed(() -> {
-                        refreshServicesTabUI();
-                        refreshHomeServicesBadge();
-                    }, 500);
-                });
-                actionRow.addView(btnStart, new LinearLayout.LayoutParams(0, dp(36), 1.0f));
-            }
-
-            if (!isJellyfin) {
-                View spBLog = new View(this);
-                actionRow.addView(spBLog, new LinearLayout.LayoutParams(dp(6), 1));
-
-                Button btnLogs = createOutlinePixelButton("LOGS", Color.parseColor("#38BDF8"), Color.parseColor("#38BDF8"));
-                btnLogs.setTextSize(9.5f);
-                btnLogs.setOnClickListener(v -> {
-                    d.dismiss();
-                    showServiceLogsDialog(svc);
-                });
-                actionRow.addView(btnLogs, new LinearLayout.LayoutParams(0, dp(36), 0.9f));
-
-                View spB2 = new View(this);
-                actionRow.addView(spB2, new LinearLayout.LayoutParams(dp(6), 1));
-
-                Button btnUninst = createOutlinePixelButton("UNINSTALL", Color.parseColor("#E11D48"), Color.parseColor("#E11D48"));
-                btnUninst.setTextSize(9.5f);
-                btnUninst.setOnClickListener(v -> {
-                    d.dismiss();
-                    confirmUninstallService(svc);
-                });
-                actionRow.addView(btnUninst, new LinearLayout.LayoutParams(0, dp(36), 1.0f));
-            }
-        }
-
-        View spB4 = new View(this);
-        actionRow.addView(spB4, new LinearLayout.LayoutParams(dp(6), 1));
-
-        Button btnClose = createOutlinePixelButton("CLOSE", Color.parseColor("#3F3F46"), Color.parseColor("#A1A1AA"));
-        btnClose.setTextSize(10f);
-        btnClose.setOnClickListener(v -> d.dismiss());
-        actionRow.addView(btnClose, new LinearLayout.LayoutParams(-2, dp(36)));
-
-        root.addView(actionRow);
-
-        d.setContentView(scroll);
-        if (d.getWindow() != null) {
-            d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            d.getWindow().setDimAmount(0.85f);
-            WindowManager.LayoutParams wlp = new WindowManager.LayoutParams();
-            wlp.copyFrom(d.getWindow().getAttributes());
-            wlp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.94);
-            wlp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            d.getWindow().setAttributes(wlp);
-        }
-        d.show();
-    }
-
-    private void openServiceWeb(ManagedService svc) {
-        if (svc.isBlocked()) {
-            Toast.makeText(this, svc.getDisplayName() + " is blocked: " + svc.getBlockedReason(), Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        // Ensure authentication is None in config.xml for local in-app webview
-        MediaServiceManager.getInstance(this).ensureServiceConfigSanitized(svc.getId());
-
-        if ("jellyfin".equalsIgnoreCase(svc.getId())) {
-            if (controller == null || controller.getState() != JellyfinController.State.RUNNING) {
-                Toast.makeText(this, "Starting Pocketfin...", Toast.LENGTH_SHORT).show();
-                triggerServerAction(JellyfinServerService.ACTION_START);
-                refreshServicesTabUI();
-                refreshHomeServicesBadge();
-            }
-            startActivity(new Intent(this, JellyfinWebActivity.class));
-            return;
-        }
-
-        if (!svc.isRunning()) {
-            Toast.makeText(this, "Starting " + svc.getDisplayName() + "...", Toast.LENGTH_SHORT).show();
-            MediaServiceManager.getInstance(this).startServiceByUser(svc.getId());
-            refreshServicesTabUI();
-            refreshHomeServicesBadge();
-        }
-
-        int defaultPort = svc.getManifest().getDefaultPort();
-        String webPath = svc.getManifest().getWebPath();
-        if (webPath == null) webPath = "/";
-        String url = "http://127.0.0.1:" + defaultPort + (webPath.equals("/") ? "" : webPath);
-        Intent intent = new Intent(this, JellyfinWebActivity.class);
-        intent.putExtra(JellyfinWebActivity.EXTRA_URL, url);
-        intent.putExtra(JellyfinWebActivity.EXTRA_TITLE, svc.getDisplayName());
-        intent.putExtra(JellyfinWebActivity.EXTRA_SERVICE_ID, svc.getId());
-        try {
-            startActivity(intent);
-        } catch (Exception e) {
-            Toast.makeText(this, "Could not open " + svc.getDisplayName() + " in-app webview", Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void showServiceLogsDialog(ManagedService svc) {
-        Dialog d = new Dialog(this);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        d.setCancelable(true);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(16), dp(16), dp(16));
-        root.setBackground(createBorderedRoundedDrawable(Color.BLACK, Color.parseColor("#27272A"), dp(1), dp(14)));
-
-        // Title row with "✕" close button
-        LinearLayout titleRow = new LinearLayout(this);
-        titleRow.setOrientation(LinearLayout.HORIZONTAL);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        LinearLayout titleCol = new LinearLayout(this);
-        titleCol.setOrientation(LinearLayout.VERTICAL);
-
-        TextView titleTv = new TextView(this);
-        titleTv.setText((svc != null ? svc.getDisplayName() : "Service") + " Logs");
-        titleTv.setTextSize(14f);
-        titleTv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        titleTv.setTextColor(Color.WHITE);
-        titleCol.addView(titleTv);
-
-        TextView subTv = new TextView(this);
-        subTv.setText("Errors, crashes & diagnostics");
-        subTv.setTextSize(10.5f);
-        subTv.setTextColor(Color.parseColor("#71717A"));
-        titleCol.addView(subTv);
-
-        titleRow.addView(titleCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        TextView closeBtn = new TextView(this);
-        closeBtn.setText("✕");
-        closeBtn.setTextSize(13f);
-        closeBtn.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        closeBtn.setTextColor(Color.parseColor("#A1A1AA"));
-        closeBtn.setGravity(Gravity.CENTER);
-        closeBtn.setBackground(createBorderedRoundedDrawable(Color.parseColor("#18181B"), Color.parseColor("#3F3F46"), dp(1), dp(6)));
-        closeBtn.setClickable(true);
-        closeBtn.setFocusable(true);
-        closeBtn.setOnClickListener(v -> d.dismiss());
-        titleRow.addView(closeBtn, new LinearLayout.LayoutParams(dp(28), dp(28)));
-
-        root.addView(titleRow);
-
-        // Filter Toggle Bar: [ERRORS & CRASHES] (Active by default) | [ALL LOGS]
-        LinearLayout toggleBar = new LinearLayout(this);
-        toggleBar.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams tbLp = new LinearLayout.LayoutParams(-1, dp(30));
-        tbLp.topMargin = dp(10);
-        tbLp.bottomMargin = dp(8);
-        toggleBar.setLayoutParams(tbLp);
-
-        Button btnErrors = createOutlinePixelButton("ERRORS & CRASHES", Color.parseColor("#EF4444"), Color.parseColor("#EF4444"));
-        btnErrors.setTextSize(9f);
-        btnErrors.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        toggleBar.addView(btnErrors, new LinearLayout.LayoutParams(0, -1, 1.0f));
-
-        View toggleGap = new View(this);
-        toggleBar.addView(toggleGap, new LinearLayout.LayoutParams(dp(8), 1));
-
-        Button btnAllLogs = createOutlinePixelButton("ALL LOGS", Color.parseColor("#3F3F46"), Color.parseColor("#71717A"));
-        btnAllLogs.setTextSize(9f);
-        btnAllLogs.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        toggleBar.addView(btnAllLogs, new LinearLayout.LayoutParams(0, -1, 1.0f));
-
-        root.addView(toggleBar);
-
-        // Scrollable Log Console View
-        ScrollView scroll = new ScrollView(this);
-        scroll.setVerticalScrollBarEnabled(true);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        scroll.setBackground(createRoundedDrawable(Color.parseColor("#09090B"), dp(8)));
-        scroll.setPadding(dp(10), dp(10), dp(10), dp(10));
-        LinearLayout.LayoutParams scLp = new LinearLayout.LayoutParams(-1, dp(230));
-        scLp.bottomMargin = dp(12);
-        scroll.setLayoutParams(scLp);
-
-        TextView tvLogs = new TextView(this);
-        tvLogs.setTextSize(10f);
-        tvLogs.setTypeface(Typeface.MONOSPACE);
-        tvLogs.setTextIsSelectable(true);
-        scroll.addView(tvLogs);
-
-        root.addView(scroll);
-
-        // State holder for current log text
-        final String[] currentLogHolder = new String[1];
-        final boolean[] isErrorViewHolder = new boolean[]{true};
-
-        Runnable updateLogDisplay = () -> {
-            if (isErrorViewHolder[0]) {
-                btnErrors.setTextColor(Color.parseColor("#EF4444"));
-                btnErrors.setBackground(createBorderedRoundedDrawable(Color.argb(30, 239, 68, 68), Color.parseColor("#EF4444"), dp(1), dp(6)));
-                btnAllLogs.setTextColor(Color.parseColor("#71717A"));
-                btnAllLogs.setBackground(createBorderedRoundedDrawable(Color.parseColor("#121215"), Color.parseColor("#27272A"), dp(1), dp(6)));
-
-                String errorLogs = svc != null ? svc.getErrorAndCrashLogs(200) : "";
-                if (errorLogs.trim().isEmpty()) {
-                    tvLogs.setTextColor(Color.parseColor("#34D399"));
-                    String noErrText = "✔ No errors or crashes recorded for " + (svc != null ? svc.getDisplayName() : "this service") + ".\n\n"
-                            + "Process is running normally with 0 error events.\n"
-                            + "Tap [ALL LOGS] above to inspect routine operational output.";
-                    tvLogs.setText(noErrText);
-                    currentLogHolder[0] = noErrText;
-                } else {
-                    tvLogs.setTextColor(Color.parseColor("#FCA5A5"));
-                    tvLogs.setText(errorLogs);
-                    currentLogHolder[0] = errorLogs;
-                }
-            } else {
-                btnAllLogs.setTextColor(Color.parseColor("#38BDF8"));
-                btnAllLogs.setBackground(createBorderedRoundedDrawable(Color.argb(30, 56, 189, 248), Color.parseColor("#38BDF8"), dp(1), dp(6)));
-                btnErrors.setTextColor(Color.parseColor("#71717A"));
-                btnErrors.setBackground(createBorderedRoundedDrawable(Color.parseColor("#121215"), Color.parseColor("#27272A"), dp(1), dp(6)));
-
-                String allLogs = svc != null ? svc.getRecentLogs(200) : "";
-                tvLogs.setTextColor(Color.parseColor("#D4D4D8"));
-                tvLogs.setText(allLogs);
-                currentLogHolder[0] = allLogs;
-            }
-        };
-
-        btnErrors.setOnClickListener(v -> {
-            isErrorViewHolder[0] = true;
-            updateLogDisplay.run();
-        });
-
-        btnAllLogs.setOnClickListener(v -> {
-            isErrorViewHolder[0] = false;
-            updateLogDisplay.run();
-        });
-
-        updateLogDisplay.run();
-
-        // Action Buttons Row: [COPY LOGS] | [EXPORT .TXT] | [REPORT ISSUE]
-        LinearLayout actionsRow = new LinearLayout(this);
-        actionsRow.setOrientation(LinearLayout.HORIZONTAL);
-        actionsRow.setGravity(Gravity.CENTER_VERTICAL);
-
-        Button btnCopy = createOutlinePixelButton("COPY", Color.parseColor("#3F3F46"), Color.WHITE);
-        btnCopy.setTextSize(9f);
-        btnCopy.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        btnCopy.setOnClickListener(v -> {
-            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null) {
-                String copyText = currentLogHolder[0] != null ? currentLogHolder[0] : "";
-                cm.setPrimaryClip(ClipData.newPlainText("fishbowl_logs", copyText));
-                Toast.makeText(this, "Copied logs to clipboard", Toast.LENGTH_SHORT).show();
-            }
-        });
-        actionsRow.addView(btnCopy, new LinearLayout.LayoutParams(0, dp(34), 1.0f));
-
-        View aGap1 = new View(this);
-        actionsRow.addView(aGap1, new LinearLayout.LayoutParams(dp(6), 1));
-
-        Button btnExportTxt = createOutlinePixelButton("EXPORT .TXT", Color.parseColor("#38BDF8"), Color.parseColor("#38BDF8"));
-        btnExportTxt.setTextSize(9f);
-        btnExportTxt.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        btnExportTxt.setOnClickListener(v -> {
-            String fullReport = generateDiagnosticReport(svc);
-            exportReportAsTxtFile(fullReport, svc != null ? svc.getId() : "system");
-        });
-        actionsRow.addView(btnExportTxt, new LinearLayout.LayoutParams(0, dp(34), 1.3f));
-
-        View aGap2 = new View(this);
-        actionsRow.addView(aGap2, new LinearLayout.LayoutParams(dp(6), 1));
-
-        Button btnReport = createOutlinePixelButton("REPORT ISSUE", Color.parseColor("#F59E0B"), Color.parseColor("#F59E0B"));
-        btnReport.setTextSize(9f);
-        btnReport.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        btnReport.setOnClickListener(v -> {
-            String fullReport = generateDiagnosticReport(svc);
-            String svcName = svc != null ? svc.getDisplayName() : "Service";
-            com.fishbowl.app.diagnostics.BugReportHelper.openBugReportFlow(this, "[" + svcName + "] Issue Report", fullReport);
-        });
-        actionsRow.addView(btnReport, new LinearLayout.LayoutParams(0, dp(34), 1.4f));
-
-        root.addView(actionsRow);
-
-        d.setContentView(root);
-        if (d.getWindow() != null) {
-            d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            d.getWindow().setDimAmount(0.85f);
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
-            lp.copyFrom(d.getWindow().getAttributes());
-            lp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.94);
-            lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            d.getWindow().setAttributes(lp);
-        }
-        d.show();
     }
 
     private void exportReportAsTxtFile(String reportText, String serviceName) {
@@ -5656,7 +3004,7 @@ public final class FishbowlActivity extends AppCompatActivity
             shareIntent.setType("text/plain");
             shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
             shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Pocketfin Diagnostic Report - " + (serviceName != null ? serviceName : "System"));
-            shareIntent.putExtra(Intent.EXTRA_TEXT, "Pocketfin Media Stack diagnostic report attached.");
+            shareIntent.putExtra(Intent.EXTRA_TEXT, "Pocketfin diagnostic report attached.");
             shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(shareIntent, "Save or Share Diagnostic Report"));
         } catch (Throwable t) {
@@ -5665,15 +3013,11 @@ public final class FishbowlActivity extends AppCompatActivity
         }
     }
 
-    public String generateDiagnosticReport(ManagedService targetSvc) {
+    public String generateDiagnosticReport() {
         StringBuilder sb = new StringBuilder();
         sb.append("======================================================================\n");
-        sb.append("POCKETFIN MEDIA STACK - DIAGNOSTIC SYSTEM & ERROR REPORT\n");
+        sb.append("POCKETFIN - DIAGNOSTIC SYSTEM & ERROR REPORT\n");
         sb.append("Generated: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new java.util.Date())).append("\n");
-        if (targetSvc != null) {
-            sb.append("Target Service: ").append(targetSvc.getDisplayName()).append(" (v").append(targetSvc.getManifest().getVersion()).append(")\n");
-            sb.append("State: ").append(targetSvc.getState()).append(" | Port: ").append(targetSvc.getManifest().getDefaultPort()).append("\n");
-        }
         sb.append("======================================================================\n\n");
 
         // [1] Device & OS Info
@@ -5721,7 +3065,7 @@ public final class FishbowlActivity extends AppCompatActivity
         sb.append("\n");
 
         // [3] Complete Services Status Matrix
-        sb.append("[3] COMPLETE SERVICES STATUS MATRIX\n");
+        sb.append("[3] SERVER STATUS\n");
         JellyfinController jf = JellyfinController.getInstance();
         if (jf != null) {
             JellyfinController.ServerHealth jfHealth = jf.getServerHealth();
@@ -5735,62 +3079,17 @@ public final class FishbowlActivity extends AppCompatActivity
                     .append(jf.getLastError() != null ? " | Error: " + jf.getLastError() : "")
                     .append("\n");
         }
-
-        MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-        if (mgr != null) {
-            for (ManagedService s : mgr.getAllServices()) {
-                if ("jellyfin".equalsIgnoreCase(s.getId())) continue;
-                String padName = String.format(Locale.US, "%-14s", s.getDisplayName() + ":");
-                sb.append("• ").append(padName).append(" [").append(s.getState()).append("]  Port: ")
-                        .append(s.getManifest().getDefaultPort())
-                        .append(" | Uptime: ").append(s.getUptimeFormatted())
-                        .append(" | Crashes: ").append(s.getCrashCount())
-                        .append(s.getLastError() != null && !s.getLastError().isEmpty() ? " | Error: " + s.getLastError() : "")
-                        .append("\n");
-            }
-        }
         sb.append("\n");
 
         // [4] Service Error & Operational Audit
-        sb.append("[4] SERVICE ERROR & OPERATIONAL AUDIT\n");
-        if (targetSvc != null) {
-            String errLogs = targetSvc.getErrorAndCrashLogs(150);
-            if (!errLogs.trim().isEmpty()) {
-                sb.append(errLogs).append("\n");
-            } else {
-                sb.append("(No active error or crash logs recorded for ").append(targetSvc.getDisplayName()).append(")\n");
-                sb.append("\n[RECENT SERVICE LOGS (LAST 30 LINES)]\n");
-                sb.append(targetSvc.getRecentLogs(30)).append("\n");
-            }
+        sb.append("[4] SERVER ERRORS\n");
+        if (jf != null && jf.getLastError() != null && !jf.getLastError().isEmpty()) {
+            sb.append("--- Jellyfin Error ---\n").append(jf.getLastError()).append("\n\n");
         } else {
-            boolean hasAnyErrors = false;
-            if (jf != null && jf.getLastError() != null && !jf.getLastError().isEmpty()) {
-                sb.append("--- Jellyfin Error ---\n").append(jf.getLastError()).append("\n\n");
-                hasAnyErrors = true;
-            }
-            if (mgr != null) {
-                for (ManagedService s : mgr.getAllServices()) {
-                    if ("jellyfin".equalsIgnoreCase(s.getId())) continue;
-                    String sErr = s.getErrorAndCrashLogs(50);
-                    if (sErr != null && !sErr.trim().isEmpty()) {
-                        sb.append("--- ").append(s.getDisplayName()).append(" Error Logs ---\n").append(sErr).append("\n\n");
-                        hasAnyErrors = true;
-                    } else if (s.getLastError() != null && !s.getLastError().isEmpty()) {
-                        sb.append("--- ").append(s.getDisplayName()).append(" Last Error ---\n").append(s.getLastError()).append("\n\n");
-                        hasAnyErrors = true;
-                    }
-                }
-            }
-            if (!hasAnyErrors) {
-                sb.append("[OK] All media stack services are operating nominally with 0 recorded error events.\n");
-            }
+            sb.append("[OK] No recorded server error.\n");
         }
         sb.append("======================================================================\n");
         return sb.toString();
-    }
-
-    private void showServiceInstallInfo(ManagedService svc) {
-        showServiceInstallCompatibilityDialog(svc);
     }
 
     public static class CompatibilityReport {
@@ -5803,87 +3102,6 @@ public final class FishbowlActivity extends AppCompatActivity
             this.details = details;
             this.failureReason = failureReason;
         }
-    }
-
-    private CompatibilityReport checkServiceCompatibility(ManagedService svc) {
-        List<String> checks = new java.util.ArrayList<>();
-        boolean ok = true;
-        String failReason = null;
-
-        // 1. Architecture Check (ARM64-v8a)
-        String primaryAbi = Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "";
-        boolean isArm64 = "arm64-v8a".equalsIgnoreCase(primaryAbi) || "aarch64".equalsIgnoreCase(primaryAbi);
-        if (isArm64) {
-            checks.add("[OK] Architecture: " + primaryAbi + " (ARM64 Native Supported)");
-        } else {
-            checks.add("[FAIL] Architecture: " + primaryAbi + " (Requires 64-bit ARM64-v8a)");
-            ok = false;
-            failReason = "Incompatible CPU architecture (" + primaryAbi + "). Only 64-bit ARM64 devices are supported.";
-        }
-
-        // 2. Storage Check
-        File dataDir = TermuxConstants.TERMUX_HOME_DIR;
-        long freeBytes = 0;
-        try {
-            android.os.StatFs stat = new android.os.StatFs(dataDir.getAbsolutePath());
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR2) {
-                freeBytes = stat.getAvailableBytes();
-            } else {
-                freeBytes = (long) stat.getAvailableBlocks() * stat.getBlockSize();
-            }
-        } catch (Exception ignored) {}
-
-        long reqBytes = (svc.getManifest().getStorageRequiredMb() + 50L) * 1024L * 1024L;
-        if (freeBytes >= reqBytes) {
-            checks.add("[OK] Internal Storage: " + MediaStorageManager.formatBytes(freeBytes) + " free (Requires ~" + svc.getManifest().getStorageRequiredMb() + " MB)");
-        } else {
-            checks.add("[FAIL] Internal Storage: " + MediaStorageManager.formatBytes(freeBytes) + " free (Requires ~" + svc.getManifest().getStorageRequiredMb() + " MB)");
-            ok = false;
-            if (failReason == null) {
-                failReason = "Insufficient internal storage. " + MediaStorageManager.formatBytes(reqBytes) + " required.";
-            }
-        }
-
-        // 3. Port Check
-        int port = svc.getManifest().getDefaultPort();
-        boolean portOccupied = MediaServiceManager.getInstance(this).isPortOccupied(port);
-        if (!portOccupied || svc.isRunning()) {
-            checks.add("[OK] Port " + port + ": Available for " + svc.getDisplayName());
-        } else {
-            checks.add("[WARN] Port " + port + ": Currently occupied by another process");
-        }
-
-        // 4. Runtime Environment Check
-        File prefix = TermuxConstants.TERMUX_PREFIX_DIR;
-        String id = svc.getId().toLowerCase(Locale.ROOT);
-        if ("radarr".equals(id) || "sonarr".equals(id) || "prowlarr".equals(id) || "lidarr".equals(id) || "jackett".equals(id)) {
-            File dotnet = new File(prefix, "lib/dotnet/dotnet");
-            if (!dotnet.exists()) dotnet = new File(prefix, "bin/dotnet");
-            if (dotnet.exists()) {
-                checks.add("[OK] Runtime: .NET 10.0 ARM64 CoreCLR Installed");
-            } else {
-                checks.add("[OK] Runtime: CoreCLR Bionic Decoupling Ready");
-            }
-        } else if ("bazarr".equals(id)) {
-            File python = new File(prefix, "bin/python3");
-            if (!python.exists()) python = new File(prefix, "bin/python");
-            if (python.exists()) {
-                checks.add("[OK] Runtime: Python 3 Installed");
-            } else {
-                checks.add("[WARN] Runtime: Python 3 needed for execution");
-            }
-        } else if ("seerr".equals(id)) {
-            File node = new File(prefix, "bin/node");
-            if (node.exists()) {
-                checks.add("[OK] Runtime: Node.js LTS Installed");
-            } else {
-                checks.add("[OK] Runtime: Embedded Node.js Engine Ready");
-            }
-        } else if ("transmission".equals(id)) {
-            checks.add("[OK] Runtime: Native ARM64 Bionic Ready");
-        }
-
-        return new CompatibilityReport(ok, checks, failReason);
     }
 
     private Dialog showOledDialog(String title, String subtitle, View contentView, String posText, int posColor, Runnable onPos, String negText, Runnable onNeg) {
@@ -6179,185 +3397,6 @@ public final class FishbowlActivity extends AppCompatActivity
         return new OledProgressDialog(d, titleTv, msgTv, pb, statsTv, pctTv, cancelBtn);
     }
 
-    private void showServiceInstallCompatibilityDialog(ManagedService svc) {
-        CompatibilityReport rep = checkServiceCompatibility(svc);
-
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(10), dp(8), dp(10), dp(8));
-        list.setBackground(createBorderedRoundedDrawable(Color.parseColor("#09090B"), Color.parseColor("#27272A"), dp(1), dp(6)));
-
-        for (String item : rep.details) {
-            TextView itemTv = new TextView(this);
-            itemTv.setText(item);
-            itemTv.setTextSize(10f);
-            itemTv.setTypeface(Typeface.MONOSPACE);
-            if (item.startsWith("[OK]")) {
-                itemTv.setTextColor(Color.parseColor("#34D399"));
-            } else if (item.startsWith("[WARN]")) {
-                itemTv.setTextColor(Color.parseColor("#FB923C"));
-            } else {
-                itemTv.setTextColor(Color.parseColor("#E11D48"));
-            }
-            itemTv.setPadding(0, dp(2), 0, dp(2));
-            list.addView(itemTv);
-        }
-        content.addView(list);
-
-        TextView note = new TextView(this);
-        note.setText(rep.isCompatible ?
-                "Environment compatible. Estimated download: ~" + svc.getManifest().getStorageRequiredMb() + " MB." :
-                "Environment warning: " + rep.failureReason);
-        note.setTextSize(10f);
-        note.setTypeface(Typeface.MONOSPACE);
-        note.setTextColor(Color.parseColor("#A1A1AA"));
-        note.setPadding(0, dp(8), 0, 0);
-        content.addView(note);
-
-        showOledDialog(
-            "INSTALL " + svc.getDisplayName().toUpperCase(Locale.ROOT),
-            "v" + svc.getManifest().getVersion() + " • " + svc.getManifest().getCategory().toUpperCase(Locale.ROOT) + " : " + svc.getManifest().getDefaultPort(),
-            content,
-            rep.isCompatible ? "PROCEED & INSTALL" : null,
-            Color.WHITE,
-            () -> installServiceAutomatically(svc),
-            rep.isCompatible ? "CANCEL" : "CLOSE",
-            null
-        );
-    }
-
-    private void confirmUninstallService(ManagedService svc) {
-        if ("jellyfin".equalsIgnoreCase(svc.getId())) {
-            Toast.makeText(this, "Jellyfin is the core media server and cannot be uninstalled.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        File installDir = new File(svc.getManifest().getInstallDir());
-        File configDir = new File(svc.getManifest().getConfigDir());
-
-        long binBytes = calculateDirSize(installDir);
-        long cfgBytes = calculateDirSize(configDir);
-        long totalBytes = binBytes + cfgBytes;
-
-        Dialog d = new Dialog(this);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(18), dp(18), dp(18));
-        root.setBackground(createBorderedRoundedDrawable(Color.BLACK, Color.parseColor("#27272A"), dp(1), dp(14)));
-
-        TextView titleTv = new TextView(this);
-        titleTv.setText("UNINSTALL " + svc.getDisplayName().toUpperCase(Locale.ROOT));
-        titleTv.setTextSize(14f);
-        titleTv.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        titleTv.setTextColor(Color.WHITE);
-        root.addView(titleTv);
-
-        TextView subTv = new TextView(this);
-        subTv.setText("Storage Reclaim & Data Retention Options");
-        subTv.setTextSize(10f);
-        subTv.setTypeface(Typeface.MONOSPACE);
-        subTv.setTextColor(Color.parseColor("#A1A1AA"));
-        subTv.setPadding(0, dp(2), 0, dp(10));
-        root.addView(subTv);
-
-        // Stats Box
-        LinearLayout statBox = new LinearLayout(this);
-        statBox.setOrientation(LinearLayout.VERTICAL);
-        statBox.setPadding(dp(10), dp(8), dp(10), dp(8));
-        statBox.setBackground(createBorderedRoundedDrawable(Color.parseColor("#09090B"), Color.parseColor("#18181B"), dp(1), dp(6)));
-
-        TextView statLine1 = new TextView(this);
-        statLine1.setText("Binaries Footprint: " + MediaStorageManager.formatBytes(binBytes));
-        statLine1.setTextSize(10f);
-        statLine1.setTypeface(Typeface.MONOSPACE);
-        statLine1.setTextColor(Color.parseColor("#E11D48"));
-        statBox.addView(statLine1);
-
-        TextView statLine2 = new TextView(this);
-        statLine2.setText("Database & Configs: " + MediaStorageManager.formatBytes(cfgBytes));
-        statLine2.setTextSize(10f);
-        statLine2.setTypeface(Typeface.MONOSPACE);
-        statLine2.setTextColor(Color.parseColor("#A1A1AA"));
-        statBox.addView(statLine2);
-
-        root.addView(statBox);
-
-        // Option 1 Button: Reclaim Binaries Only (Preserve Database)
-        Button btnKeepDb = createOutlinePixelButton("RECLAIM BINARIES ONLY (KEEP DATABASE)", Color.WHITE, Color.WHITE);
-        btnKeepDb.setTextSize(10f);
-        LinearLayout.LayoutParams kLp = new LinearLayout.LayoutParams(-1, dp(38));
-        kLp.topMargin = dp(12);
-        btnKeepDb.setLayoutParams(kLp);
-        btnKeepDb.setOnClickListener(v -> {
-            d.dismiss();
-            OledProgressDialog progress = showOledProgressDialog("UNINSTALLING " + svc.getDisplayName().toUpperCase(Locale.ROOT), "Stopping process and reclaiming binaries...");
-            MediaServiceManager.getInstance(this).uninstallService(svc.getId(), false, () -> {
-                progress.dismiss();
-                refreshServicesTabUI();
-                refreshHomeServicesBadge();
-                Toast.makeText(this, svc.getDisplayName() + " binaries removed. Database & config preserved!", Toast.LENGTH_LONG).show();
-            });
-        });
-        root.addView(btnKeepDb);
-
-        TextView noteKeep = new TextView(this);
-        noteKeep.setText("Reclaims ~" + MediaStorageManager.formatBytes(binBytes) + ". Settings, API keys, and library mappings remain saved. Reinstalling later restores your existing library instantly.");
-        noteKeep.setTextSize(9f);
-        noteKeep.setTypeface(Typeface.MONOSPACE);
-        noteKeep.setTextColor(Color.parseColor("#71717A"));
-        noteKeep.setPadding(dp(4), dp(3), dp(4), dp(8));
-        root.addView(noteKeep);
-
-        // Option 2 Button: Clean Wipe (Purge All Data)
-        Button btnPurge = createOutlinePixelButton("PURGE EVERYTHING (CLEAN WIPE)", Color.parseColor("#E11D48"), Color.parseColor("#E11D48"));
-        btnPurge.setTextSize(10f);
-        LinearLayout.LayoutParams pLp = new LinearLayout.LayoutParams(-1, dp(38));
-        pLp.topMargin = dp(4);
-        btnPurge.setLayoutParams(pLp);
-        btnPurge.setOnClickListener(v -> {
-            d.dismiss();
-            OledProgressDialog progress = showOledProgressDialog("PURGING " + svc.getDisplayName().toUpperCase(Locale.ROOT), "Stopping process and removing all data...");
-            MediaServiceManager.getInstance(this).uninstallService(svc.getId(), true, () -> {
-                progress.dismiss();
-                refreshServicesTabUI();
-                refreshHomeServicesBadge();
-                Toast.makeText(this, svc.getDisplayName() + " completely purged. " + MediaStorageManager.formatBytes(totalBytes) + " reclaimed!", Toast.LENGTH_LONG).show();
-            });
-        });
-        root.addView(btnPurge);
-
-        TextView notePurge = new TextView(this);
-        notePurge.setText("Permanently deletes binaries, SQLite databases, and all configuration files. Downloaded media files in FishbowlMedia are NEVER deleted.");
-        notePurge.setTextSize(9f);
-        notePurge.setTypeface(Typeface.MONOSPACE);
-        notePurge.setTextColor(Color.parseColor("#71717A"));
-        notePurge.setPadding(dp(4), dp(3), dp(4), dp(10));
-        root.addView(notePurge);
-
-        // Cancel Button
-        Button btnCancel = createOutlinePixelButton("CANCEL", Color.parseColor("#3F3F46"), Color.parseColor("#A1A1AA"));
-        btnCancel.setTextSize(10f);
-        btnCancel.setOnClickListener(v -> d.dismiss());
-        root.addView(btnCancel, new LinearLayout.LayoutParams(-1, dp(34)));
-
-        d.setContentView(root);
-        if (d.getWindow() != null) {
-            d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            d.getWindow().setDimAmount(0.85f);
-            WindowManager.LayoutParams wlp = new WindowManager.LayoutParams();
-            wlp.copyFrom(d.getWindow().getAttributes());
-            wlp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.92);
-            wlp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            d.getWindow().setAttributes(wlp);
-        }
-        d.show();
-    }
-
     public interface DownloadProgressCallback {
         void onProgress(long currentBytes, long totalBytes, double speedKbps);
         default boolean isCancelled() { return false; }
@@ -6374,328 +3413,6 @@ public final class FishbowlActivity extends AppCompatActivity
         if (kbps <= 0) return "0 KB/s";
         if (kbps < 1024) return String.format(Locale.US, "%.0f KB/s", kbps);
         return String.format(Locale.US, "%.1f MB/s", kbps / 1024.0);
-    }
-
-    private static String fetchGitHubApiAssetUrl(String repoPath, String pattern) {
-        try {
-            URL u = new URL("https://api.github.com/repos/" + repoPath + "/releases/latest");
-            HttpURLConnection conn = (HttpURLConnection) u.openConnection();
-            conn.setConnectTimeout(15000);
-            conn.setReadTimeout(20000);
-            conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
-            conn.setRequestProperty("Accept", "application/vnd.github+json");
-            if (conn.getResponseCode() == 200) {
-                try (InputStream in = new BufferedInputStream(conn.getInputStream());
-                     java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream()) {
-                    byte[] buf = new byte[8192];
-                    int r;
-                    while ((r = in.read(buf)) != -1) baos.write(buf, 0, r);
-                    String jsonStr = new String(baos.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
-                    JSONObject root = new JSONObject(jsonStr);
-                    JSONArray assets = root.optJSONArray("assets");
-                    if (assets != null) {
-                        for (int i = 0; i < assets.length(); i++) {
-                            JSONObject a = assets.getJSONObject(i);
-                            String name = a.optString("name", "");
-                            if ((name.contains(pattern) || (pattern.equals("bazarr.zip") && name.equalsIgnoreCase("bazarr.zip"))) && !name.contains("musl")) {
-                                String bUrl = a.optString("browser_download_url", "");
-                                if (!bUrl.isEmpty()) return bUrl;
-                                return a.optString("url", "");
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "GitHub API asset resolution failed for " + repoPath + ": " + t.getMessage());
-        }
-        return null;
-    }
-
-    private static String resolveServiceGitHubApiUrl(String id) {
-        if ("radarr".equalsIgnoreCase(id)) return fetchGitHubApiAssetUrl("Radarr/Radarr", "linux-core-arm64.tar.gz");
-        if ("sonarr".equalsIgnoreCase(id)) return fetchGitHubApiAssetUrl("Sonarr/Sonarr", "linux-arm64.tar.gz");
-        if ("prowlarr".equalsIgnoreCase(id)) return fetchGitHubApiAssetUrl("Prowlarr/Prowlarr", "linux-core-arm64.tar.gz");
-        if ("lidarr".equalsIgnoreCase(id)) return fetchGitHubApiAssetUrl("Lidarr/Lidarr", "linux-core-arm64.tar.gz");
-        if ("jackett".equalsIgnoreCase(id)) return fetchGitHubApiAssetUrl("Jackett/Jackett", "LinuxARM64.tar.gz");
-        if ("bazarr".equalsIgnoreCase(id)) return fetchGitHubApiAssetUrl("morpheus65535/bazarr", "bazarr.zip");
-        return null;
-    }
-
-    private static void downloadWithRedirects(String initialUrl, File destFile, DownloadProgressCallback cb) throws Exception {
-        String currentUrl = initialUrl;
-        int hops = 0;
-        HttpURLConnection conn = null;
-        try {
-            while (hops < 10) {
-                if (cb != null && cb.isCancelled()) {
-                    throw new InterruptedException("Download cancelled by user");
-                }
-                URL u = new URL(currentUrl);
-                conn = (HttpURLConnection) u.openConnection();
-                conn.setConnectTimeout(25000);
-                conn.setReadTimeout(35000);
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
-                if (currentUrl.contains("api.github.com") && currentUrl.contains("/assets/")) {
-                    conn.setRequestProperty("Accept", "application/octet-stream");
-                } else {
-                    conn.setRequestProperty("Accept", "*/*");
-                }
-                conn.setRequestProperty("Accept-Encoding", "identity");
-                conn.setRequestProperty("Connection", "keep-alive");
-                conn.setInstanceFollowRedirects(false);
-                conn.connect();
-
-                int code = conn.getResponseCode();
-                if (code == HttpURLConnection.HTTP_MOVED_PERM ||
-                    code == HttpURLConnection.HTTP_MOVED_TEMP ||
-                    code == HttpURLConnection.HTTP_SEE_OTHER ||
-                    code == 307 || code == 308) {
-                    String loc = conn.getHeaderField("Location");
-                    conn.disconnect();
-                    if (loc == null || loc.isEmpty()) {
-                        throw new IOException("HTTP redirect " + code + " without Location header");
-                    }
-                    if (loc.startsWith("/")) {
-                        URL prev = new URL(currentUrl);
-                        currentUrl = prev.getProtocol() + "://" + prev.getHost() + (prev.getPort() > 0 ? ":" + prev.getPort() : "") + loc;
-                    } else {
-                        currentUrl = loc;
-                    }
-                    hops++;
-                    continue;
-                }
-
-                if (code != HttpURLConnection.HTTP_OK) {
-                    throw new IOException("HTTP Error " + code + ": " + conn.getResponseMessage());
-                }
-
-                String contentType = conn.getContentType();
-                String destLower = destFile.getName().toLowerCase(Locale.ROOT);
-                if (contentType != null && contentType.toLowerCase(Locale.ROOT).contains("text/html")
-                        && (destLower.endsWith(".deb") || destLower.endsWith(".zip")
-                        || destLower.endsWith(".tar.gz") || destLower.endsWith(".tgz"))) {
-                    throw new IOException("Server returned HTML page (" + contentType + ") instead of binary archive for " + destFile.getName());
-                }
-
-                long totalLength = conn.getContentLengthLong();
-                if (destFile.exists()) destFile.delete();
-                if (destFile.getParentFile() != null && !destFile.getParentFile().exists()) {
-                    destFile.getParentFile().mkdirs();
-                }
-
-                try (InputStream in = new BufferedInputStream(conn.getInputStream(), 131072);
-                     OutputStream out = new BufferedOutputStream(new FileOutputStream(destFile), 131072)) {
-                    byte[] buf = new byte[131072];
-                    int len;
-                    long downloaded = 0;
-                    long lastReportTime = 0;
-                    long lastDownloaded = 0;
-                    while ((len = in.read(buf)) > 0) {
-                        if (cb != null && cb.isCancelled()) {
-                            throw new InterruptedException("Download cancelled by user");
-                        }
-                        out.write(buf, 0, len);
-                        downloaded += len;
-                        long now = SystemClock.uptimeMillis();
-                        if (cb != null && (now - lastReportTime >= 150 || (totalLength > 0 && downloaded == totalLength) || lastReportTime == 0)) {
-                            long timeDelta = now - lastReportTime;
-                            long bytesDelta = downloaded - lastDownloaded;
-                            double speedKbps = (timeDelta > 0 && lastReportTime > 0) ? (bytesDelta * 1000.0) / (timeDelta * 1024.0) : 0;
-                            lastReportTime = now;
-                            lastDownloaded = downloaded;
-                            cb.onProgress(downloaded, totalLength, speedKbps);
-                        }
-                    }
-                    out.flush();
-                    if (cb != null) {
-                        cb.onProgress(downloaded, totalLength > 0 ? totalLength : downloaded, 0);
-                    }
-                } catch (InterruptedException ie) {
-                    if (destFile.exists()) destFile.delete();
-                    throw ie;
-                }
-
-                if (destFile.length() < 1024) {
-                    throw new IOException("Downloaded file is corrupt or empty (" + destFile.length() + " bytes)");
-                }
-                return;
-            }
-            throw new IOException("Too many redirects (exceeded 10 hops)");
-        } finally {
-            if (conn != null) {
-                try { conn.disconnect(); } catch (Exception ignored) {}
-            }
-        }
-    }
-
-    private static void extractTarGzArchive(File archiveFile, File targetDir) throws Exception {
-        if (!targetDir.exists()) targetDir.mkdirs();
-        String canonicalTarget = targetDir.getCanonicalPath();
-        try (InputStream fi = new FileInputStream(archiveFile);
-             InputStream bi = new BufferedInputStream(fi);
-             InputStream gzi = new GzipCompressorInputStream(bi);
-             TarArchiveInputStream ti = new TarArchiveInputStream(gzi)) {
-            TarArchiveEntry entry;
-            while ((entry = ti.getNextTarEntry()) != null) {
-                String entryName = entry.getName();
-                if (entryName == null || entryName.contains("..")) {
-                    continue;
-                }
-                File curfile = new File(targetDir, entryName);
-                String canonicalCurfile = curfile.getCanonicalPath();
-                if (!canonicalCurfile.startsWith(canonicalTarget + File.separator) && !canonicalCurfile.equals(canonicalTarget)) {
-                    throw new SecurityException("Archive entry is outside target directory: " + entryName);
-                }
-                if (entry.isSymbolicLink()) {
-                    try {
-                        try { android.system.Os.remove(curfile.getAbsolutePath()); } catch (Throwable ignored) {}
-                        try { curfile.delete(); } catch (Throwable ignored) {}
-                        android.system.Os.symlink(entry.getLinkName(), curfile.getAbsolutePath());
-                    } catch (Throwable ignored) {}
-                    continue;
-                }
-                if (entry.isDirectory()) {
-                    curfile.mkdirs();
-                } else {
-                    File parent = curfile.getParentFile();
-                    if (parent != null && !parent.exists()) parent.mkdirs();
-                    try { android.system.Os.remove(curfile.getAbsolutePath()); } catch (Throwable ignored) {}
-                    try (OutputStream out = new BufferedOutputStream(new FileOutputStream(curfile))) {
-                        byte[] buf = new byte[32768];
-                        int len;
-                        while ((len = ti.read(buf)) != -1) {
-                            out.write(buf, 0, len);
-                        }
-                    }
-                    if ((entry.getMode() & 0111) != 0) {
-                        curfile.setExecutable(true, false);
-                    }
-                }
-            }
-        }
-    }
-
-    private static void extractZipArchive(File zipFile, File targetDir) throws Exception {
-        if (!targetDir.exists()) targetDir.mkdirs();
-        String canonicalTarget = targetDir.getCanonicalPath();
-        try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(zipFile)))) {
-            ZipEntry ze;
-            byte[] buffer = new byte[32768];
-            while ((ze = zis.getNextEntry()) != null) {
-                String entryName = ze.getName();
-                if (entryName == null || entryName.contains("..")) {
-                    continue;
-                }
-                File curfile = new File(targetDir, entryName);
-                String canonicalCurfile = curfile.getCanonicalPath();
-                if (!canonicalCurfile.startsWith(canonicalTarget + File.separator) && !canonicalCurfile.equals(canonicalTarget)) {
-                    throw new SecurityException("Zip entry is outside target directory: " + entryName);
-                }
-                if (ze.isDirectory()) {
-                    curfile.mkdirs();
-                } else {
-                    File parent = curfile.getParentFile();
-                    if (parent != null && !parent.exists()) parent.mkdirs();
-                    try (FileOutputStream fos = new FileOutputStream(curfile)) {
-                        int len;
-                        while ((len = zis.read(buffer)) > 0) {
-                            fos.write(buffer, 0, len);
-                        }
-                    }
-                }
-                zis.closeEntry();
-            }
-        }
-    }
-
-    private static void extractDebPackage(File debFile, File prefixDir) throws Exception {
-        if (!prefixDir.exists()) prefixDir.mkdirs();
-        String canonicalPrefix = prefixDir.getCanonicalPath();
-        try (InputStream fis = new FileInputStream(debFile);
-             InputStream bis = new BufferedInputStream(fis);
-             ArArchiveInputStream ais = new ArArchiveInputStream(bis)) {
-            ArArchiveEntry arEntry;
-            while ((arEntry = ais.getNextEntry()) != null) {
-                String arName = arEntry.getName();
-                if (arName.startsWith("data.tar")) {
-                    InputStream dataIn = ais;
-                    if (arName.endsWith(".xz")) {
-                        dataIn = new XZCompressorInputStream(ais);
-                    } else if (arName.endsWith(".gz")) {
-                        dataIn = new GzipCompressorInputStream(ais);
-                    }
-                    try (TarArchiveInputStream tis = new TarArchiveInputStream(dataIn)) {
-                        TarArchiveEntry te;
-                        byte[] buffer = new byte[32768];
-                        while ((te = tis.getNextTarEntry()) != null) {
-                            String entryName = te.getName();
-                            String cleanPath = entryName;
-                            if (cleanPath.startsWith("./")) cleanPath = cleanPath.substring(2);
-                            if (cleanPath.startsWith("data/data/com.termux/files/usr/")) {
-                                cleanPath = cleanPath.substring("data/data/com.termux/files/usr/".length());
-                            } else if (cleanPath.startsWith("data/data/dev.waadarsh.pocketfin/files/usr/")) {
-                                cleanPath = cleanPath.substring("data/data/dev.waadarsh.pocketfin/files/usr/".length());
-                            } else if (cleanPath.startsWith("usr/")) {
-                                cleanPath = cleanPath.substring(4);
-                            }
-                            if (cleanPath.isEmpty() || cleanPath.contains("..")) continue;
-
-                            File outFile = new File(prefixDir, cleanPath);
-                            String canonicalOut = outFile.getCanonicalPath();
-                            if (!canonicalOut.startsWith(canonicalPrefix + File.separator) && !canonicalOut.equals(canonicalPrefix)) {
-                                throw new SecurityException("Archive entry is outside prefix directory: " + entryName);
-                            }
-                            if (te.isSymbolicLink()) {
-                                try {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                                        File parent = outFile.getParentFile();
-                                        if (parent != null && !parent.exists()) parent.mkdirs();
-                                        try { android.system.Os.remove(outFile.getAbsolutePath()); } catch (Throwable ignored) {}
-                                        try { outFile.delete(); } catch (Throwable ignored) {}
-                                        String linkTarget = te.getLinkName();
-                                        if (linkTarget != null) {
-                                            if (linkTarget.startsWith("/data/data/com.termux/files/usr/")) {
-                                                linkTarget = new File(prefixDir, linkTarget.substring("/data/data/com.termux/files/usr/".length())).getAbsolutePath();
-                                            } else if (linkTarget.startsWith("data/data/com.termux/files/usr/")) {
-                                                linkTarget = new File(prefixDir, linkTarget.substring("data/data/com.termux/files/usr/".length())).getAbsolutePath();
-                                            } else if (linkTarget.startsWith("/data/data/dev.waadarsh.pocketfin/files/usr/")) {
-                                                linkTarget = new File(prefixDir, linkTarget.substring("/data/data/dev.waadarsh.pocketfin/files/usr/".length())).getAbsolutePath();
-                                            } else if (linkTarget.startsWith("data/data/dev.waadarsh.pocketfin/files/usr/")) {
-                                                linkTarget = new File(prefixDir, linkTarget.substring("data/data/dev.waadarsh.pocketfin/files/usr/".length())).getAbsolutePath();
-                                            } else if (linkTarget.startsWith("/usr/")) {
-                                                linkTarget = new File(prefixDir, linkTarget.substring("/usr/".length())).getAbsolutePath();
-                                            }
-                                        }
-                                        android.system.Os.symlink(linkTarget, outFile.getAbsolutePath());
-                                    }
-                                } catch (Throwable t) {
-                                    Log.w(TAG, "Failed symlink for entry " + cleanPath + ": " + t.getMessage());
-                                }
-                                continue;
-                            }
-
-                            if (te.isDirectory()) {
-                                outFile.mkdirs();
-                            } else {
-                                File parent = outFile.getParentFile();
-                                if (parent != null && !parent.exists()) parent.mkdirs();
-                                try (FileOutputStream fos = new FileOutputStream(outFile)) {
-                                    int len;
-                                    while ((len = tis.read(buffer)) > 0) {
-                                        fos.write(buffer, 0, len);
-                                    }
-                                }
-                                if ((te.getMode() & 0111) != 0 || cleanPath.startsWith("bin/")) {
-                                    outFile.setExecutable(true, false);
-                                }
-                            }
-                        }
-                    }
-                    break;
-                }
-            }
-        }
     }
 
     private static final String[] TERMUX_MIRRORS = new String[] {
@@ -6735,1475 +3452,6 @@ public final class FishbowlActivity extends AppCompatActivity
     }
 
     private static final Map<String, String> sDynamicDebRelPathCache = new HashMap<>();
-
-    private static String resolveTermuxDebUrl(Context context, String pkgName) {
-        if (pkgName == null || pkgName.trim().isEmpty()) return null;
-        String lowerPkg = pkgName.trim().toLowerCase(Locale.ROOT);
-        String relPath;
-        synchronized (sDynamicDebRelPathCache) {
-            relPath = sDynamicDebRelPathCache.get(lowerPkg);
-        }
-        if (relPath == null) {
-            relPath = TERMUX_POOL_MAP.get(lowerPkg);
-        }
-        if (relPath == null) {
-            relPath = fetchDynamicTermuxDebRelPath(lowerPkg);
-        }
-        if (relPath != null) {
-            return TERMUX_MIRRORS[0] + relPath;
-        }
-        return null;
-    }
-
-    private static String fetchDynamicTermuxDebUrl(String pkgName) {
-        String rel = fetchDynamicTermuxDebRelPath(pkgName);
-        if (rel != null) {
-            return TERMUX_MIRRORS[0] + rel;
-        }
-        return null;
-    }
-
-    private static String fetchDynamicTermuxDebRelPath(String pkgName) {
-        if (pkgName == null || pkgName.trim().isEmpty()) return null;
-        String targetPkg = pkgName.trim().toLowerCase(Locale.ROOT);
-        for (String mirror : TERMUX_MIRRORS) {
-            String pkgsUrl = mirror + "dists/stable/main/binary-aarch64/Packages.gz";
-            try {
-                URL url = new URL(pkgsUrl);
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
-                conn.setConnectTimeout(15000);
-                conn.setReadTimeout(30000);
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36");
-                if (conn.getResponseCode() == 200) {
-                    try (java.util.zip.GZIPInputStream gzis = new java.util.zip.GZIPInputStream(new BufferedInputStream(conn.getInputStream(), 65536))) {
-                        String match = parseDebFilenameFromPackages(gzis, targetPkg);
-                        if (match != null) {
-                            return match;
-                        }
-                    }
-                }
-            } catch (Throwable t) {
-                Log.w(TAG, "Dynamic deb lookup from " + pkgsUrl + " failed for " + pkgName + ": " + t.getMessage());
-            }
-        }
-        return null;
-    }
-
-    private static String parseDebFilenameFromPackages(InputStream in, String pkgName) throws IOException {
-        try (java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8), 65536)) {
-            String line;
-            String curPkg = null;
-            String found = null;
-            while ((line = reader.readLine()) != null) {
-                line = line.trim();
-                if (line.startsWith("Package: ")) {
-                    curPkg = line.substring(9).trim().toLowerCase(Locale.ROOT);
-                } else if (line.startsWith("Filename: ") && curPkg != null) {
-                    String fn = line.substring(10).trim();
-                    synchronized (sDynamicDebRelPathCache) {
-                        sDynamicDebRelPathCache.put(curPkg, fn);
-                    }
-                    if (pkgName != null && pkgName.equalsIgnoreCase(curPkg)) {
-                        found = fn;
-                    }
-                    curPkg = null;
-                } else if (line.isEmpty()) {
-                    curPkg = null;
-                }
-            }
-            return found;
-        }
-    }
-
-    private static void ensureIcuSymlinks(File prefixDir) {
-        if (prefixDir == null || !prefixDir.exists()) return;
-        File libDir = new File(prefixDir, "lib");
-        if (!libDir.exists()) return;
-        String[] icuBases = new String[]{"libicuuc.so", "libicudata.so", "libicui18n.so", "libicuio.so"};
-        File[] allFiles = libDir.listFiles();
-        if (allFiles == null) return;
-        for (String base : icuBases) {
-            File bestMatch = null;
-            for (File f : allFiles) {
-                String name = f.getName();
-                if (name.startsWith(base + ".") && !name.endsWith(".tmp")) {
-                    if (bestMatch == null || name.compareTo(bestMatch.getName()) > 0) {
-                        bestMatch = f;
-                    }
-                }
-            }
-            if (bestMatch != null) {
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                        String matchName = bestMatch.getName();
-                        int dotIdx = matchName.indexOf('.', base.length() + 1);
-                        if (dotIdx > 0) {
-                            String majorLinkName = matchName.substring(0, dotIdx);
-                            File majorLink = new File(libDir, majorLinkName);
-                            if (!majorLink.exists()) {
-                                try { android.system.Os.remove(majorLink.getAbsolutePath()); } catch (Throwable ignored) {}
-                                android.system.Os.symlink(matchName, majorLink.getAbsolutePath());
-                            }
-                        }
-                        File baseLink = new File(libDir, base);
-                        boolean needsRelink = true;
-                        try {
-                            String currentTarget = android.system.Os.readlink(baseLink.getAbsolutePath());
-                            if (currentTarget != null && currentTarget.equals(bestMatch.getName())) {
-                                needsRelink = false;
-                            }
-                        } catch (Throwable ignored) {
-                            needsRelink = !baseLink.exists();
-                        }
-                        if (needsRelink) {
-                            try { android.system.Os.remove(baseLink.getAbsolutePath()); } catch (Throwable ignored) {}
-                            android.system.Os.symlink(bestMatch.getName(), baseLink.getAbsolutePath());
-                        }
-                    }
-                } catch (Throwable ignored) {}
-            }
-        }
-    }
-
-    private static void ensureLibrarySymlinks(File prefixDir) {
-        if (prefixDir == null || !prefixDir.exists()) return;
-        File libDir = new File(prefixDir, "lib");
-        if (!libDir.exists()) return;
-        String[][] libMappings = new String[][] {
-            {"libexpat.so", "libexpat.so.1", "libexpat.so.1.13.1"},
-            {"libbz2.so", "libbz2.so.1", "libbz2.so.1.0.8"},
-            {"libffi.so", "libffi.so.8", "libffi.so.8.1.4"},
-            {"liblzma.so", "liblzma.so.5", "liblzma.so.5.8.4"},
-            {"libsqlite3.so", "libsqlite3.so.0", "libsqlite3.so.3.54.1"}
-        };
-        for (String[] map : libMappings) {
-            File unversioned = new File(libDir, map[0]);
-            File soname = new File(libDir, map[1]);
-            File realLib = map.length > 2 ? new File(libDir, map[2]) : null;
-            File target = (realLib != null && realLib.exists()) ? realLib : (soname.exists() ? soname : (unversioned.exists() ? unversioned : null));
-            if (target != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                if (!unversioned.exists() || (realLib != null && realLib.exists() && !unversioned.getAbsolutePath().equals(target.getAbsolutePath()))) {
-                    try {
-                        String cur = null;
-                        try { cur = android.system.Os.readlink(unversioned.getAbsolutePath()); } catch (Throwable ignored) {}
-                        if (cur == null || !cur.equals(target.getName())) {
-                            try { android.system.Os.remove(unversioned.getAbsolutePath()); } catch (Throwable ignored) {}
-                            android.system.Os.symlink(target.getName(), unversioned.getAbsolutePath());
-                        }
-                    } catch (Throwable ignored) {}
-                }
-                if (!soname.exists() || (realLib != null && realLib.exists() && !soname.getAbsolutePath().equals(target.getAbsolutePath()))) {
-                    try {
-                        String cur = null;
-                        try { cur = android.system.Os.readlink(soname.getAbsolutePath()); } catch (Throwable ignored) {}
-                        if (cur == null || !cur.equals(target.getName())) {
-                            try { android.system.Os.remove(soname.getAbsolutePath()); } catch (Throwable ignored) {}
-                            android.system.Os.symlink(target.getName(), soname.getAbsolutePath());
-                        }
-                    } catch (Throwable ignored) {}
-                }
-            }
-        }
-        File sevenZLibExec = new File(prefixDir, "libexec/7zip/7z.so");
-        File sevenZLib = new File(libDir, "7z.so");
-        if (sevenZLibExec.exists() && !sevenZLib.exists()) {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    try { android.system.Os.remove(sevenZLib.getAbsolutePath()); } catch (Throwable ignored) {}
-                    android.system.Os.symlink(sevenZLibExec.getAbsolutePath(), sevenZLib.getAbsolutePath());
-                }
-            } catch (Throwable ignored) {}
-        }
-    }
-
-    private static void ensurePythonSymlinks(File prefixDir) {
-        if (prefixDir == null || !prefixDir.exists()) return;
-        File binDir = new File(prefixDir, "bin");
-        if (!binDir.exists()) return;
-        File py3 = new File(binDir, "python3");
-        if (!py3.exists()) {
-            File[] allFiles = binDir.listFiles();
-            if (allFiles != null) {
-                File match = null;
-                for (File f : allFiles) {
-                    if (f.getName().startsWith("python3.") && !f.getName().contains("config")) {
-                        match = f;
-                        break;
-                    }
-                }
-                if (match != null) {
-                    try {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                            try { android.system.Os.remove(py3.getAbsolutePath()); } catch (Throwable ignored) {}
-                            android.system.Os.symlink(match.getName(), py3.getAbsolutePath());
-                        }
-                    } catch (Throwable ignored) {}
-                }
-            }
-        }
-        File py = new File(binDir, "python");
-        if (!py.exists() && py3.exists()) {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    try { android.system.Os.remove(py.getAbsolutePath()); } catch (Throwable ignored) {}
-                    android.system.Os.symlink("python3", py.getAbsolutePath());
-                }
-            } catch (Throwable ignored) {}
-        }
-    }
-
-    private static boolean isDebPackageAlreadyInstalled(String pkgName, File prefixDir) {
-        if (prefixDir == null || !prefixDir.exists()) return false;
-        File bin = new File(prefixDir, "bin");
-        File lib = new File(prefixDir, "lib");
-        switch (pkgName.toLowerCase(Locale.ROOT)) {
-            case "libc++": {
-                File libCpp = new File(lib, "libc++_shared.so");
-                if (!libCpp.exists()) return false;
-                if (libCpp.length() >= 1400000L) return true;
-                try (FileInputStream fis = new FileInputStream(libCpp)) {
-                    byte[] data = new byte[(int) Math.min(libCpp.length(), 2097152L)];
-                    int r = fis.read(data);
-                    if (r > 0) {
-                        String str = new String(data, 0, r, java.nio.charset.StandardCharsets.ISO_8859_1);
-                        return str.contains("_ZNSt6__ndk113__hash_memory");
-                    }
-                } catch (Throwable ignored) {}
-                return false;
-            }
-            case "zlib":
-                return new File(lib, "libz.so").exists();
-            case "openssl":
-                return new File(lib, "libssl.so.3").exists() || new File(lib, "libcrypto.so.3").exists();
-            case "c-ares":
-                return new File(lib, "libcares.so").exists();
-            case "libicu": {
-                File icu79 = new File(lib, "libicui18n.so.79");
-                File icu79Full = new File(lib, "libicui18n.so.79.1");
-                boolean uc = new File(lib, "libicuuc.so").exists();
-                boolean data = new File(lib, "libicudata.so").exists();
-                if ((!icu79.exists() && !icu79Full.exists()) || !uc || !data) {
-                    ensureIcuSymlinks(prefixDir);
-                    icu79 = new File(lib, "libicui18n.so.79");
-                    icu79Full = new File(lib, "libicui18n.so.79.1");
-                    uc = new File(lib, "libicuuc.so").exists();
-                    data = new File(lib, "libicudata.so").exists();
-                }
-                return (icu79.exists() || icu79Full.exists()) && uc && data;
-            }
-            case "libsqlite":
-                return new File(lib, "libsqlite3.so").exists();
-            case "nodejs-lts":
-                return new File(bin, "node").exists();
-            case "python": {
-                boolean py = new File(bin, "python3").exists() || new File(bin, "python").exists();
-                if (!py) {
-                    ensurePythonSymlinks(prefixDir);
-                    py = new File(bin, "python3").exists() || new File(bin, "python").exists();
-                }
-                return py;
-            }
-            case "7zip":
-                return new File(bin, "7z").exists();
-            case "transmission":
-                return new File(bin, "transmission-daemon").exists();
-            case "libevent":
-                return new File(lib, "libevent.so").exists();
-            case "miniupnpc":
-                return new File(lib, "libminiupnpc.so").exists();
-            case "natpmpc":
-                return new File(lib, "libnatpmp.so").exists();
-            case "libpsl":
-                return new File(lib, "libpsl.so").exists();
-            case "libidn2":
-                return new File(lib, "libidn2.so").exists();
-            case "libbz2":
-                return new File(lib, "libbz2.so").exists();
-            case "libcrypt":
-                return new File(lib, "libcrypt.so").exists();
-            case "libexpat": {
-                File expatNew = new File(lib, "libexpat.so.1.13.1");
-                if (expatNew.exists()) return true;
-                File expat = new File(lib, "libexpat.so");
-                if (!expat.exists()) expat = new File(lib, "libexpat.so.1");
-                if (!expat.exists()) return false;
-                try (FileInputStream fis = new FileInputStream(expat)) {
-                    byte[] data = new byte[(int) Math.min(expat.length(), 262144L)];
-                    int r = fis.read(data);
-                    if (r > 0) {
-                        String s = new String(data, 0, r, java.nio.charset.StandardCharsets.ISO_8859_1);
-                        return s.contains("XML_GetCurrentLineNumber64");
-                    }
-                } catch (Throwable ignored) {}
-                return false;
-            }
-            case "libandroid-support":
-                return new File(lib, "libandroid-support.so").exists();
-            case "libandroid-posix-semaphore":
-                return new File(lib, "libandroid-posix-semaphore.so").exists();
-            case "ncurses":
-                return new File(lib, "libncursesw.so").exists() || new File(lib, "libncurses.so").exists();
-            case "ncurses-ui-libs":
-                return new File(lib, "libformw.so").exists() || new File(lib, "libmenuw.so").exists() || new File(lib, "libpanelw.so").exists() || new File(lib, "libncursesw.so").exists();
-            case "libffi":
-                return new File(lib, "libffi.so").exists();
-            case "liblzma":
-                return new File(lib, "liblzma.so").exists();
-            case "zstd":
-                return new File(lib, "libzstd.so").exists();
-            case "readline":
-                return new File(lib, "libreadline.so").exists();
-            default:
-                return false;
-        }
-    }
-
-    private static boolean isValidDebArchive(File file) {
-        if (file == null || !file.exists() || file.length() < 16) return false;
-        try (FileInputStream fis = new FileInputStream(file)) {
-            byte[] magic = new byte[8];
-            if (fis.read(magic) != 8) return false;
-            // Debian .deb files are standard ar archives starting with "!<arch>\n"
-            return magic[0] == '!' && magic[1] == '<' && magic[2] == 'a' && magic[3] == 'r'
-                    && magic[4] == 'c' && magic[5] == 'h' && magic[6] == '>' && magic[7] == '\n';
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    private void downloadAndInstallDebPackage(String pkgName, File prefixDir, OledProgressDialog progress, String stepDescription) throws Exception {
-        if (isDebPackageAlreadyInstalled(pkgName, prefixDir)) {
-            Log.i(TAG, "[FastInstall] Package " + pkgName + " already present in prefix, skipping download.");
-            return;
-        }
-        if (progress != null && progress.isCancelled()) {
-            throw new InterruptedException("Installation cancelled");
-        }
-        String lowerPkg = pkgName.toLowerCase(Locale.ROOT);
-        String relPath;
-        synchronized (sDynamicDebRelPathCache) {
-            relPath = sDynamicDebRelPathCache.get(lowerPkg);
-        }
-        if (relPath == null) {
-            relPath = TERMUX_POOL_MAP.get(lowerPkg);
-        }
-        if (relPath == null) {
-            relPath = fetchDynamicTermuxDebRelPath(lowerPkg);
-        }
-        if (relPath == null) {
-            throw new IOException("Unable to resolve debian package URL for: " + pkgName);
-        }
-        if (progress != null) {
-            runOnUiThread(() -> progress.setMessage(stepDescription));
-        }
-        File cacheDeb = new File(getCacheDir(), pkgName + ".deb");
-        final String step = stepDescription;
-        DownloadProgressCallback debCb = new DownloadProgressCallback() {
-            @Override
-            public void onProgress(long current, long total, double speedKbps) {
-                if (progress != null) {
-                    runOnUiThread(() -> progress.updateDownloadProgress(step, current, total, speedKbps));
-                }
-            }
-            @Override
-            public boolean isCancelled() {
-                return progress != null && progress.isCancelled();
-            }
-        };
-
-        boolean downloaded = false;
-        Exception lastErr = null;
-        for (String mirror : TERMUX_MIRRORS) {
-            if (progress != null && progress.isCancelled()) {
-                if (cacheDeb.exists()) cacheDeb.delete();
-                throw new InterruptedException("Installation cancelled");
-            }
-            String debUrl = mirror + relPath;
-            try {
-                downloadWithRedirects(debUrl, cacheDeb, debCb);
-                if (isValidDebArchive(cacheDeb)) {
-                    downloaded = true;
-                    break;
-                } else {
-                    if (cacheDeb.exists()) cacheDeb.delete();
-                    lastErr = new IOException("Mirror returned invalid .deb archive (expected !<arch> header) from " + debUrl);
-                    Log.w(TAG, "Invalid .deb archive from mirror " + debUrl + ", trying next mirror...");
-                }
-            } catch (InterruptedException ie) {
-                if (cacheDeb.exists()) cacheDeb.delete();
-                throw ie;
-            } catch (Exception dlErr) {
-                lastErr = dlErr;
-                Log.w(TAG, "Download failed from mirror " + debUrl + ": " + dlErr.getMessage());
-            }
-        }
-
-        if (!downloaded) {
-            Log.w(TAG, "All mirrors failed for " + pkgName + " (" + relPath + "). Invalidating cache and re-fetching dynamically...");
-            synchronized (sDynamicDebRelPathCache) {
-                sDynamicDebRelPathCache.remove(lowerPkg);
-            }
-            String dynamicRel = fetchDynamicTermuxDebRelPath(lowerPkg);
-            if (dynamicRel != null && !dynamicRel.equals(relPath)) {
-                relPath = dynamicRel;
-                for (String mirror : TERMUX_MIRRORS) {
-                    if (progress != null && progress.isCancelled()) {
-                        if (cacheDeb.exists()) cacheDeb.delete();
-                        throw new InterruptedException("Installation cancelled");
-                    }
-                    String debUrl = mirror + relPath;
-                    try {
-                        downloadWithRedirects(debUrl, cacheDeb, debCb);
-                        if (isValidDebArchive(cacheDeb)) {
-                            downloaded = true;
-                            break;
-                        } else {
-                            if (cacheDeb.exists()) cacheDeb.delete();
-                            lastErr = new IOException("Mirror returned invalid .deb archive (expected !<arch> header) from " + debUrl);
-                            Log.w(TAG, "Invalid dynamic .deb archive from mirror " + debUrl + ", trying next mirror...");
-                        }
-                    } catch (InterruptedException ie) {
-                        if (cacheDeb.exists()) cacheDeb.delete();
-                        throw ie;
-                    } catch (Exception dlErr) {
-                        lastErr = dlErr;
-                        Log.w(TAG, "Dynamic download failed from " + debUrl + ": " + dlErr.getMessage());
-                    }
-                }
-            }
-        }
-
-        if (!downloaded) {
-            if (cacheDeb.exists()) cacheDeb.delete();
-            throw (lastErr != null ? lastErr : new IOException("Failed to download package " + pkgName + " from all mirrors"));
-        }
-
-        if (progress != null && progress.isCancelled()) {
-            if (cacheDeb.exists()) cacheDeb.delete();
-            throw new InterruptedException("Installation cancelled");
-        }
-        if (progress != null) {
-            runOnUiThread(() -> progress.setStep("Extracting " + pkgName + " packages...", "Unpacking runtime binaries..."));
-        }
-        extractDebPackage(cacheDeb, prefixDir);
-        cacheDeb.delete();
-    }
-
-    private void performServiceInstallSync(ManagedService svc, OledProgressDialog progress) throws Exception {
-        if (progress != null && progress.isCancelled()) {
-            throw new InterruptedException("Installation cancelled");
-        }
-
-        File home = TermuxConstants.TERMUX_HOME_DIR;
-        File prefix = TermuxConstants.TERMUX_PREFIX_DIR;
-        File servicesDir = new File(home, "services");
-        if (!servicesDir.exists()) servicesDir.mkdirs();
-
-        String id = svc.getId().toLowerCase(Locale.ROOT);
-
-        if ("seerr".equalsIgnoreCase(id)) {
-            File nodeBin = new File(prefix, "bin/node");
-            File libssl = new File(prefix, "lib/libssl.so.3");
-            ensureIcuSymlinks(prefix);
-            ensureLibrarySymlinks(prefix);
-            File libicu79 = new File(prefix, "lib/libicui18n.so.79");
-            File libicu79Full = new File(prefix, "lib/libicui18n.so.79.1");
-            if (!nodeBin.exists() || !libssl.exists() || (!libicu79.exists() && !libicu79Full.exists())) {
-                String[] nodeDeps = {"libc++", "zlib", "openssl", "c-ares", "libicu", "libsqlite", "nodejs-lts"};
-                for (String dep : nodeDeps) {
-                    if (progress != null && progress.isCancelled()) {
-                        throw new InterruptedException("Installation cancelled");
-                    }
-                    downloadAndInstallDebPackage(dep, prefix, progress, "Installing Node.js runtime (" + dep + ")...");
-                }
-                ensureIcuSymlinks(prefix);
-                ensureLibrarySymlinks(prefix);
-                if (nodeBin.exists()) {
-                    nodeBin.setExecutable(true, false);
-                    try { android.system.Os.chmod(nodeBin.getAbsolutePath(), 0755); } catch (Throwable ignored) {}
-                }
-            }
-
-            if (progress != null && progress.isCancelled()) {
-                throw new InterruptedException("Installation cancelled");
-            }
-
-            runOnUiThread(() -> {
-                if (progress != null) progress.setMessage("Deploying Seerr Request Engine...");
-            });
-            MediaServiceManager.getInstance(this).deploySeerrService(true);
-            MediaServiceManager.getInstance(this).autoWireStack(null);
-            svc.reconcileInstalledState();
-            return;
-        }
-
-        if ("bazarr".equalsIgnoreCase(id)) {
-            ensurePythonSymlinks(prefix);
-            ensureLibrarySymlinks(prefix);
-            File pythonBin = new File(prefix, "bin/python3");
-            if (!pythonBin.exists()) pythonBin = new File(prefix, "bin/python");
-            File bzLibSsl = new File(prefix, "lib/libssl.so.3");
-            File bzLibSqlite = new File(prefix, "lib/libsqlite3.so");
-            if (!pythonBin.exists() || !bzLibSsl.exists() || !bzLibSqlite.exists()
-                    || !isDebPackageAlreadyInstalled("libexpat", prefix)) {
-                String[] pyDeps = {
-                    "libc++", "zlib", "openssl", "libbz2", "libcrypt", "libexpat", "libffi",
-                    "liblzma", "libsqlite", "libandroid-support", "libandroid-posix-semaphore",
-                    "ncurses", "ncurses-ui-libs", "readline", "zstd", "python"
-                };
-                for (String dep : pyDeps) {
-                    if (progress != null && progress.isCancelled()) {
-                        throw new InterruptedException("Installation cancelled");
-                    }
-                    downloadAndInstallDebPackage(dep, prefix, progress, "Setting up Python 3 runtime (" + dep + ")...");
-                }
-                ensurePythonSymlinks(prefix);
-                ensureLibrarySymlinks(prefix);
-                if (pythonBin.exists()) {
-                    pythonBin.setExecutable(true, false);
-                    try { android.system.Os.chmod(pythonBin.getAbsolutePath(), 0755); } catch (Throwable ignored) {}
-                }
-            }
-
-            File sevenZipBin = new File(prefix, "bin/7z");
-            if (!sevenZipBin.exists()) {
-                downloadAndInstallDebPackage("7zip", prefix, progress, "Setting up 7-Zip archiver utility...");
-                ensureLibrarySymlinks(prefix);
-            }
-
-            if (progress != null && progress.isCancelled()) {
-                throw new InterruptedException("Installation cancelled");
-            }
-
-            runOnUiThread(() -> {
-                if (progress != null) progress.setMessage("Downloading Bazarr release...");
-            });
-            File cacheZip = new File(getCacheDir(), "bazarr.zip");
-            String bzUrl = "https://github.com/morpheus65535/bazarr/releases/latest/download/bazarr.zip";
-            final String bzStep = "Downloading Bazarr release...";
-            DownloadProgressCallback bzCallback = new DownloadProgressCallback() {
-                @Override
-                public void onProgress(long current, long total, double speedKbps) {
-                    if (progress != null) {
-                        runOnUiThread(() -> progress.updateDownloadProgress(bzStep, current, total, speedKbps));
-                    }
-                }
-                @Override
-                public boolean isCancelled() {
-                    return progress != null && progress.isCancelled();
-                }
-            };
-
-            try {
-                downloadWithRedirects(bzUrl, cacheZip, bzCallback);
-            } catch (Exception dlEx) {
-                if (progress != null && progress.isCancelled()) throw dlEx;
-                String fallbackUrl = fetchGitHubApiAssetUrl("morpheus65535/bazarr", "bazarr.zip");
-                if (fallbackUrl != null && !fallbackUrl.isEmpty()) {
-                    Log.i(TAG, "Direct Bazarr download failed, falling back to GitHub API stream: " + fallbackUrl);
-                    runOnUiThread(() -> {
-                        if (progress != null) progress.setMessage("Resolving direct asset stream for Bazarr...");
-                    });
-                    downloadWithRedirects(fallbackUrl, cacheZip, bzCallback);
-                } else {
-                    throw dlEx;
-                }
-            }
-
-            if (progress != null && progress.isCancelled()) {
-                if (cacheZip.exists()) cacheZip.delete();
-                throw new InterruptedException("Installation cancelled");
-            }
-
-            runOnUiThread(() -> {
-                if (progress != null) {
-                    progress.setStep("Extracting Bazarr packages...", "Unpacking python components...");
-                }
-            });
-            File bzTarget = new File(servicesDir, "bazarr");
-            if (!bzTarget.exists()) bzTarget.mkdirs();
-            extractZipArchive(cacheZip, bzTarget);
-            cacheZip.delete();
-
-            MediaServiceManager.getInstance(this).ensureServiceConfigSanitized("bazarr");
-            MediaServiceManager.getInstance(this).autoWireStack(null);
-            svc.reconcileInstalledState();
-            return;
-        }
-
-        if ("transmission".equalsIgnoreCase(id)) {
-            String[] trDeps = {"libc++", "libpsl", "libidn2", "libevent", "miniupnpc", "natpmpc", "transmission"};
-            for (String dep : trDeps) {
-                if (progress != null && progress.isCancelled()) {
-                    throw new InterruptedException("Installation cancelled");
-                }
-                downloadAndInstallDebPackage(dep, prefix, progress, "Installing Transmission (" + dep + ")...");
-            }
-
-            File daemon = new File(prefix, "bin/transmission-daemon");
-            if (daemon.exists()) {
-                daemon.setExecutable(true, false);
-                try {
-                    android.system.Os.chmod(daemon.getAbsolutePath(), 0755);
-                } catch (Throwable ignored) {}
-            }
-
-            MediaServiceManager.getInstance(this).ensureServiceConfigSanitized("transmission");
-            MediaServiceManager.getInstance(this).autoWireStack(null);
-            svc.reconcileInstalledState();
-            return;
-        }
-
-        // Servarr applications (.NET 10.0 ARM64): Radarr, Sonarr, Prowlarr, Lidarr, Jackett
-        String downloadUrl;
-        if ("sonarr".equalsIgnoreCase(id)) {
-            downloadUrl = "https://services.sonarr.tv/v1/download/main/latest?version=4&os=linux&arch=arm64";
-        } else if ("prowlarr".equalsIgnoreCase(id)) {
-            downloadUrl = "https://prowlarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=arm64";
-        } else if ("radarr".equalsIgnoreCase(id)) {
-            downloadUrl = "https://radarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=arm64";
-        } else if ("lidarr".equalsIgnoreCase(id)) {
-            downloadUrl = "https://lidarr.servarr.com/v1/update/master/updatefile?os=linux&runtime=netcore&arch=arm64";
-        } else if ("jackett".equalsIgnoreCase(id)) {
-            downloadUrl = "https://github.com/Jackett/Jackett/releases/latest/download/Jackett.Binaries.LinuxARM64.tar.gz";
-        } else {
-            return;
-        }
-
-        if (progress != null && progress.isCancelled()) {
-            throw new InterruptedException("Installation cancelled");
-        }
-
-        runOnUiThread(() -> {
-            if (progress != null) progress.setMessage("Downloading " + svc.getDisplayName() + "...");
-        });
-        File cacheTar = new File(getCacheDir(), id + ".tar.gz");
-        final String svStep = "Downloading " + svc.getDisplayName() + "...";
-        DownloadProgressCallback svCallback = new DownloadProgressCallback() {
-            @Override
-            public void onProgress(long current, long total, double speedKbps) {
-                if (progress != null) {
-                    runOnUiThread(() -> progress.updateDownloadProgress(svStep, current, total, speedKbps));
-                }
-            }
-            @Override
-            public boolean isCancelled() {
-                return progress != null && progress.isCancelled();
-            }
-        };
-
-        try {
-            downloadWithRedirects(downloadUrl, cacheTar, svCallback);
-        } catch (Exception dlEx) {
-            if (progress != null && progress.isCancelled()) throw dlEx;
-            String fallbackUrl = resolveServiceGitHubApiUrl(id);
-            if (fallbackUrl != null && !fallbackUrl.isEmpty() && !fallbackUrl.equals(downloadUrl)) {
-                Log.i(TAG, "Direct download failed for " + id + ", falling back to GitHub API stream: " + fallbackUrl);
-                runOnUiThread(() -> {
-                    if (progress != null) progress.setMessage("Resolving direct asset stream for " + svc.getDisplayName() + "...");
-                });
-                downloadWithRedirects(fallbackUrl, cacheTar, svCallback);
-            } else {
-                throw dlEx;
-            }
-        }
-
-        if (progress != null && progress.isCancelled()) {
-            if (cacheTar.exists()) cacheTar.delete();
-            throw new InterruptedException("Installation cancelled");
-        }
-
-        runOnUiThread(() -> {
-            if (progress != null) {
-                progress.setStep("Extracting " + svc.getDisplayName() + " binaries...", "Configuring runtime decoupling...");
-            }
-        });
-        File targetDir = new File(servicesDir, id);
-        String capName = id.substring(0, 1).toUpperCase(Locale.ROOT) + id.substring(1);
-        File capDir = new File(servicesDir, capName);
-        if (targetDir.exists()) deleteRecursive(targetDir);
-        if (capDir.exists()) deleteRecursive(capDir);
-        File[] preExisting = servicesDir.listFiles();
-        if (preExisting != null) {
-            for (File f : preExisting) {
-                if (f.isDirectory() && f.getName().equalsIgnoreCase(id)) {
-                    deleteRecursive(f);
-                }
-            }
-        }
-
-        extractTarGzArchive(cacheTar, servicesDir);
-        cacheTar.delete();
-
-        File[] postExisting = servicesDir.listFiles();
-        if (postExisting != null) {
-            for (File f : postExisting) {
-                if (f.isDirectory() && f.getName().equalsIgnoreCase(id) && !f.equals(targetDir)) {
-                    if (!f.renameTo(targetDir)) {
-                        try {
-                            BackupRestoreManager.copyDirectory(f, targetDir);
-                            deleteRecursive(f);
-                        } catch (Throwable t) {
-                            Log.w(TAG, "Directory fallback copy failed: " + t.getMessage());
-                        }
-                    }
-                    break;
-                }
-            }
-        }
-
-        File dll = new File(svc.getManifest().getExecutableOrDllPath());
-        if (!dll.exists()) {
-            File checkCap = new File(targetDir, capName + ".dll");
-            File checkLow = new File(targetDir, id + ".dll");
-            if (checkCap.exists()) {
-                dll = checkCap;
-            } else if (checkLow.exists()) {
-                dll = checkLow;
-            } else if ("jackett".equalsIgnoreCase(id)) {
-                File checkJackett = new File(targetDir, "jackett.dll");
-                File checkCapJackett = new File(targetDir, "Jackett.dll");
-                if (checkJackett.exists()) dll = checkJackett;
-                else if (checkCapJackett.exists()) dll = checkCapJackett;
-            }
-        }
-        File jackettBin = new File(targetDir, "jackett");
-        if (jackettBin.exists()) {
-            jackettBin.setExecutable(true, false);
-            try { android.system.Os.chmod(jackettBin.getAbsolutePath(), 0755); } catch (Throwable ignored) {}
-        }
-        if (!dll.exists() && !"jackett".equalsIgnoreCase(id)) {
-            File foundDll = findDllRecursively(targetDir, id);
-            if (foundDll != null) dll = foundDll;
-        }
-        if (!dll.exists() && !("jackett".equalsIgnoreCase(id) && jackettBin.exists())) {
-            throw new IllegalStateException("Service binary not found after extraction: " + svc.getManifest().getExecutableOrDllPath());
-        }
-        if (dll.exists()) {
-            File parent = dll.getParentFile();
-            String name = dll.getName();
-            int dot = name.lastIndexOf('.');
-            String baseName = dot > 0 ? name.substring(0, dot) : name;
-            File depsJson = new File(parent, baseName + ".deps.json");
-            File depsJsonBak = new File(parent, baseName + ".deps.json.bak");
-            if (depsJson.exists()) {
-                if (!depsJsonBak.exists()) {
-                    depsJson.renameTo(depsJsonBak);
-                } else {
-                    depsJson.delete();
-                }
-            }
-
-            String[] glibcLibs = {
-                "libcoreclr.so", "libhostpolicy.so", "libhostfxr.so",
-                "libclrjit.so", "libclrgc.so", "libclrgcexp.so", "libcoreclrtraceptprovider.so",
-                "libmscordaccore.so", "libmscordbi.so", "libMono.Unix.so",
-                "libSystem.Native.so", "libSystem.Globalization.Native.so",
-                "libSystem.IO.Compression.Native.so", "libSystem.Net.Security.Native.so",
-                "libSystem.Security.Cryptography.Native.OpenSsl.so"
-            };
-            for (String glibcLib : glibcLibs) {
-                File f = new File(parent, glibcLib);
-                if (f.exists()) f.delete();
-            }
-
-            File prefixEsqlite = new File(prefix, "lib/libe_sqlite3.so");
-            File targetEsqlite = new File(parent, "libe_sqlite3.so");
-            if (prefixEsqlite.exists()) copyFile(prefixEsqlite, targetEsqlite);
-            if (targetEsqlite.exists()) {
-                targetEsqlite.setReadable(true, false);
-                targetEsqlite.setExecutable(true, false);
-                try { android.system.Os.chmod(targetEsqlite.getAbsolutePath(), 0755); } catch (Throwable ignored) {}
-            }
-
-            JellyfinBootstrapper.deployMonoPosixHelper(this, new File(prefix, "lib"), parent);
-            JellyfinBootstrapper.deployMonoUnix(new File(getApplicationInfo().nativeLibraryDir), parent);
-
-            File jfConfig = new File(prefix, "lib/jellyfin/jellyfin.runtimeconfig.json");
-            File targetCfg = new File(parent, baseName + ".runtimeconfig.json");
-            if (jfConfig.exists()) {
-                copyFile(jfConfig, targetCfg);
-            } else if (!targetCfg.exists() || targetCfg.length() == 0) {
-                String minimalConfig = "{\n" +
-                        "  \"runtimeOptions\": {\n" +
-                        "    \"tfm\": \"net10.0\",\n" +
-                        "    \"rollForward\": \"Major\",\n" +
-                        "    \"frameworks\": [\n" +
-                        "      {\n" +
-                        "        \"name\": \"Microsoft.NETCore.App\",\n" +
-                        "        \"version\": \"10.0.0\"\n" +
-                        "      },\n" +
-                        "      {\n" +
-                        "        \"name\": \"Microsoft.AspNetCore.App\",\n" +
-                        "        \"version\": \"10.0.0\"\n" +
-                        "      }\n" +
-                        "    ],\n" +
-                        "    \"configProperties\": {\n" +
-                        "      \"System.GC.Server\": false,\n" +
-                        "      \"System.Reflection.Metadata.MetadataUpdater.IsSupported\": false,\n" +
-                        "      \"System.Reflection.NullabilityInfoContext.IsSupported\": true,\n" +
-                        "      \"System.Runtime.Serialization.EnableUnsafeBinaryFormatterSerialization\": false\n" +
-                        "    }\n" +
-                        "  }\n" +
-                        "}\n";
-                try (FileOutputStream fos = new FileOutputStream(targetCfg)) {
-                    fos.write(minimalConfig.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                }
-            }
-        }
-
-        MediaServiceManager.getInstance(this).ensureServiceConfigSanitized(id);
-        MediaServiceManager.getInstance(this).autoWireStack(null);
-        svc.reconcileInstalledState();
-    }
-
-    private static File findDllRecursively(File dir, String id) {
-        if (dir == null || !dir.exists() || !dir.isDirectory()) return null;
-        File[] files = dir.listFiles();
-        if (files == null) return null;
-        String cap = id.substring(0, 1).toUpperCase(Locale.ROOT) + id.substring(1);
-        for (File f : files) {
-            if (f.isFile() && (f.getName().equalsIgnoreCase(id + ".dll") || f.getName().equalsIgnoreCase(cap + ".dll"))) {
-                return f;
-            }
-        }
-        for (File f : files) {
-            if (f.isDirectory()) {
-                File sub = findDllRecursively(f, id);
-                if (sub != null) return sub;
-            }
-        }
-        return null;
-    }
-
-    private void cleanupPartialServiceInstall(String id) {
-        try {
-            File cacheTar = new File(getCacheDir(), id + ".tar.gz");
-            if (cacheTar.exists()) cacheTar.delete();
-            File cacheZip = new File(getCacheDir(), id + ".zip");
-            if (cacheZip.exists()) cacheZip.delete();
-            File targetDir = new File(new File(TermuxConstants.TERMUX_HOME_DIR, "services"), id);
-            if (targetDir.exists()) deleteRecursive(targetDir);
-        } catch (Throwable ignored) {}
-    }
-
-    private void installServiceAutomatically(ManagedService svc) {
-        OledProgressDialog progress = showOledProgressDialog("INSTALLING " + svc.getDisplayName().toUpperCase(Locale.ROOT), "Preparing runtime environment...", true);
-
-        new Thread(() -> {
-            try {
-                performServiceInstallSync(svc, progress);
-                runOnUiThread(() -> {
-                    progress.dismiss();
-                    svc.reconcileInstalledState();
-                    refreshServicesTabUI();
-                    refreshHomeServicesBadge();
-                    Toast.makeText(this, svc.getDisplayName() + " installed successfully!", Toast.LENGTH_LONG).show();
-                });
-            } catch (Throwable t) {
-                boolean isCancel = (progress != null && progress.isCancelled()) || (t instanceof InterruptedException);
-                if (isCancel) {
-                    Log.i(TAG, "Installation cancelled for " + svc.getId());
-                    cleanupPartialServiceInstall(svc.getId());
-                    runOnUiThread(() -> {
-                        progress.dismiss();
-                        svc.reconcileInstalledState();
-                        refreshServicesTabUI();
-                        refreshHomeServicesBadge();
-                        Toast.makeText(this, "Installation cancelled.", Toast.LENGTH_SHORT).show();
-                    });
-                    return;
-                }
-                Log.e(TAG, "Failed to auto-install " + svc.getId(), t);
-                cleanupPartialServiceInstall(svc.getId());
-                runOnUiThread(() -> {
-                    progress.dismiss();
-                    Toast.makeText(this, "Installation failed: " + t.getMessage(), Toast.LENGTH_LONG).show();
-                });
-            }
-        }).start();
-    }
-
-    private void installMultipleServicesSequentially(List<ManagedService> services) {
-        if (services.isEmpty()) return;
-        OledProgressDialog progress = showOledProgressDialog("INSTALLING SERVICES", "Preparing batch setup...", true);
-
-        new Thread(() -> {
-            int successCount = 0;
-            boolean cancelled = false;
-            for (int i = 0; i < services.size(); i++) {
-                if (progress != null && progress.isCancelled()) {
-                    cancelled = true;
-                    break;
-                }
-                ManagedService svc = services.get(i);
-                final int idx = i + 1;
-                final int total = services.size();
-                runOnUiThread(() -> {
-                    if (progress != null) {
-                        progress.setTitle("INSTALLING (" + idx + "/" + total + ") " + svc.getDisplayName().toUpperCase(Locale.ROOT));
-                        progress.setMessage("Preparing runtime environment...");
-                        progress.setProgress(0);
-                    }
-                });
-                try {
-                    performServiceInstallSync(svc, progress);
-                    successCount++;
-                } catch (InterruptedException ie) {
-                    cancelled = true;
-                    cleanupPartialServiceInstall(svc.getId());
-                    break;
-                } catch (Throwable t) {
-                    Log.e(TAG, "Batch installation error for " + svc.getId(), t);
-                    cleanupPartialServiceInstall(svc.getId());
-                }
-            }
-
-            final int finalSuccess = successCount;
-            final boolean wasCancelled = cancelled;
-            runOnUiThread(() -> {
-                if (progress != null) progress.dismiss();
-                for (ManagedService s : services) {
-                    s.reconcileInstalledState();
-                }
-                refreshServicesTabUI();
-                refreshHomeServicesBadge();
-                if (wasCancelled) {
-                    Toast.makeText(this, "Installation cancelled (" + finalSuccess + " installed).", Toast.LENGTH_LONG).show();
-                } else {
-                    Toast.makeText(this, "Batch installation complete (" + finalSuccess + " installed)!", Toast.LENGTH_LONG).show();
-                }
-            });
-        }).start();
-    }
-
-    private void uninstallMultipleServicesSequentially(List<ManagedService> services, boolean purge) {
-        OledProgressDialog progress = showOledProgressDialog("UNINSTALLING SERVICES", "Stopping processes and removing packages...", false);
-        new Thread(() -> {
-            int count = 0;
-            MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-            for (int i = 0; i < services.size(); i++) {
-                ManagedService s = services.get(i);
-                final int current = i + 1;
-                final int total = services.size();
-                runOnUiThread(() -> {
-                    if (progress != null) {
-                        progress.setTitle("UNINSTALLING (" + current + "/" + total + ") " + s.getDisplayName().toUpperCase(Locale.ROOT));
-                        progress.setMessage("Reclaiming binaries...");
-                        progress.setProgress((current * 100) / total);
-                    }
-                });
-                CountDownLatch latch = new CountDownLatch(1);
-                mgr.uninstallService(s.getId(), purge, latch::countDown);
-                try {
-                    latch.await(30, TimeUnit.SECONDS);
-                    count++;
-                } catch (InterruptedException ignored) {}
-            }
-            final int uninstalledCount = count;
-            runOnUiThread(() -> {
-                if (progress != null) progress.dismiss();
-                refreshServicesTabUI();
-                refreshHomeServicesBadge();
-                Toast.makeText(this, "Uninstalled " + uninstalledCount + " service(s).", Toast.LENGTH_LONG).show();
-            });
-        }).start();
-    }
-
-    private void showSelectiveInstallDialog() {
-        MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-        List<ManagedService> all = mgr.getAllServices();
-        List<ManagedService> candidates = new ArrayList<>();
-        for (ManagedService s : all) {
-            if ("jellyfin".equalsIgnoreCase(s.getId())) continue;
-            if (!s.isInstalled()) {
-                candidates.add(s);
-            }
-        }
-        if (candidates.isEmpty()) {
-            Toast.makeText(this, "All companion services are already installed!", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        final Set<String> selectedIds = new HashSet<>();
-        for (ManagedService s : candidates) {
-            selectedIds.add(s.getId());
-        }
-
-        Dialog d = new Dialog(this);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(18), dp(18), dp(18));
-        root.setBackground(createBorderedRoundedDrawable(Color.parseColor("#09090B"), Color.parseColor("#27272A"), dp(1), dp(16)));
-
-        // Header badge
-        TextView badge = new TextView(this);
-        badge.setText("MEDIA STACK INSTALLER");
-        badge.setTextSize(9f);
-        badge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        badge.setTextColor(Color.parseColor("#38BDF8"));
-        badge.setLetterSpacing(0.08f);
-        root.addView(badge);
-
-        TextView titleTv = new TextView(this);
-        titleTv.setText("Select Services to Install");
-        titleTv.setTextSize(15f);
-        titleTv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        titleTv.setTextColor(Color.WHITE);
-        titleTv.setPadding(0, dp(2), 0, 0);
-        root.addView(titleTv);
-
-        TextView subTv = new TextView(this);
-        subTv.setText("Choose companion engines to deploy to your media stack:");
-        subTv.setTextSize(11f);
-        subTv.setTextColor(Color.parseColor("#A1A1AA"));
-        subTv.setPadding(0, dp(2), 0, dp(12));
-        root.addView(subTv);
-
-        // Select All Pill Card
-        LinearLayout selectAllCard = new LinearLayout(this);
-        selectAllCard.setOrientation(LinearLayout.HORIZONTAL);
-        selectAllCard.setGravity(Gravity.CENTER_VERTICAL);
-        selectAllCard.setPadding(dp(12), dp(8), dp(12), dp(8));
-        selectAllCard.setBackground(createBorderedRoundedDrawable(Color.parseColor("#121215"), Color.parseColor("#27272A"), dp(1), dp(10)));
-        LinearLayout.LayoutParams sacLp = new LinearLayout.LayoutParams(-1, -2);
-        sacLp.bottomMargin = dp(10);
-        selectAllCard.setLayoutParams(sacLp);
-
-        CheckBox selectAllCb = new CheckBox(this);
-        selectAllCb.setChecked(true);
-        selectAllCard.addView(selectAllCb);
-
-        TextView selectAllLabel = new TextView(this);
-        selectAllLabel.setText("Select All (" + candidates.size() + " available)");
-        selectAllLabel.setTextSize(11.5f);
-        selectAllLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        selectAllLabel.setTextColor(Color.WHITE);
-        selectAllLabel.setPadding(dp(8), 0, 0, 0);
-        selectAllCard.addView(selectAllLabel, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        selectAllCard.setClickable(true);
-        selectAllCard.setOnClickListener(v -> selectAllCb.setChecked(!selectAllCb.isChecked()));
-        root.addView(selectAllCard);
-
-        ScrollView sv = new ScrollView(this);
-        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-
-        List<CheckBox> itemCbs = new ArrayList<>();
-        Button actionBtn = createPixelButton("INSTALL (" + selectedIds.size() + ")", Color.parseColor("#0284C7"), Color.WHITE);
-
-        Runnable updateButtonText = () -> {
-            actionBtn.setText("INSTALL (" + selectedIds.size() + ")");
-            actionBtn.setEnabled(!selectedIds.isEmpty());
-            actionBtn.setAlpha(selectedIds.isEmpty() ? 0.35f : 1.0f);
-        };
-
-        for (ManagedService s : candidates) {
-            LinearLayout itemCard = new LinearLayout(this);
-            itemCard.setOrientation(LinearLayout.HORIZONTAL);
-            itemCard.setGravity(Gravity.CENTER_VERTICAL);
-            itemCard.setPadding(dp(12), dp(10), dp(12), dp(10));
-            itemCard.setBackground(createBorderedRoundedDrawable(Color.parseColor("#121215"), Color.parseColor("#27272A"), dp(1), dp(10)));
-            LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(-1, -2);
-            icLp.bottomMargin = dp(6);
-            itemCard.setLayoutParams(icLp);
-
-            ImageView iconView = new ImageView(this);
-            iconView.setImageResource(getServiceIconRes(s.getId()));
-            iconView.setPadding(dp(4), dp(4), dp(4), dp(4));
-            iconView.setBackground(createBorderedRoundedDrawable(Color.parseColor("#18181B"), Color.parseColor("#3F3F46"), dp(1), dp(8)));
-            itemCard.addView(iconView, new LinearLayout.LayoutParams(dp(32), dp(32)));
-
-            LinearLayout textCol = new LinearLayout(this);
-            textCol.setOrientation(LinearLayout.VERTICAL);
-            textCol.setPadding(dp(10), 0, dp(10), 0);
-
-            TextView nameTv = new TextView(this);
-            nameTv.setText(s.getDisplayName());
-            nameTv.setTextSize(12f);
-            nameTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-            nameTv.setTextColor(Color.WHITE);
-            textCol.addView(nameTv);
-
-            int port = (s.getManifest() != null) ? s.getManifest().getDefaultPort() : 0;
-            long reqMb = (s.getManifest() != null) ? s.getManifest().getStorageRequiredMb() : 0;
-            TextView descTv = new TextView(this);
-            descTv.setText("Port " + port + " â€¢ ~" + reqMb + " MB");
-            descTv.setTextSize(10f);
-            descTv.setTextColor(Color.parseColor("#71717A"));
-            textCol.addView(descTv);
-
-            itemCard.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-            CheckBox cb = new CheckBox(this);
-            cb.setChecked(true);
-            cb.setOnCheckedChangeListener((btn, isChecked) -> {
-                if (isChecked) {
-                    selectedIds.add(s.getId());
-                } else {
-                    selectedIds.remove(s.getId());
-                }
-                selectAllCb.setOnCheckedChangeListener(null);
-                selectAllCb.setChecked(selectedIds.size() == candidates.size());
-                setupSelectAllListener(selectAllCb, candidates, itemCbs, selectedIds, updateButtonText);
-                updateButtonText.run();
-            });
-            itemCbs.add(cb);
-            itemCard.addView(cb);
-
-            itemCard.setClickable(true);
-            itemCard.setOnClickListener(v -> cb.setChecked(!cb.isChecked()));
-
-            list.addView(itemCard);
-        }
-
-        setupSelectAllListener(selectAllCb, candidates, itemCbs, selectedIds, updateButtonText);
-
-        sv.addView(list, new LinearLayout.LayoutParams(-1, -2));
-        root.addView(sv, new LinearLayout.LayoutParams(-1, dp(220)));
-
-        LinearLayout footer = new LinearLayout(this);
-        footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setPadding(0, dp(14), 0, 0);
-
-        Button cancelBtn = createOutlinePixelButton("CANCEL", Color.parseColor("#3F3F46"), Color.parseColor("#A1A1AA"));
-        cancelBtn.setTextSize(10f);
-        cancelBtn.setOnClickListener(v -> d.dismiss());
-        footer.addView(cancelBtn, new LinearLayout.LayoutParams(0, dp(38), 1.0f));
-
-        View gap = new View(this);
-        footer.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
-
-        actionBtn.setTextSize(10f);
-        actionBtn.setOnClickListener(v -> {
-            d.dismiss();
-            List<ManagedService> toInstall = new ArrayList<>();
-            for (ManagedService s : candidates) {
-                if (selectedIds.contains(s.getId())) {
-                    toInstall.add(s);
-                }
-            }
-            if (!toInstall.isEmpty()) {
-                installMultipleServicesSequentially(toInstall);
-            }
-        });
-        footer.addView(actionBtn, new LinearLayout.LayoutParams(0, dp(38), 1.2f));
-
-        root.addView(footer);
-        d.setContentView(root);
-        if (d.getWindow() != null) {
-            d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            d.getWindow().setDimAmount(0.85f);
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
-            lp.copyFrom(d.getWindow().getAttributes());
-            lp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.92);
-            lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            d.getWindow().setAttributes(lp);
-        }
-        d.show();
-    }
-
-    private void showSelectiveUninstallDialog() {
-        MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-        List<ManagedService> all = mgr.getAllServices();
-        List<ManagedService> candidates = new ArrayList<>();
-        for (ManagedService s : all) {
-            if ("jellyfin".equalsIgnoreCase(s.getId())) continue;
-            if (s.isInstalled()) {
-                candidates.add(s);
-            }
-        }
-        if (candidates.isEmpty()) {
-            Toast.makeText(this, "No companion services installed to uninstall.", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        final Set<String> selectedIds = new HashSet<>();
-        for (ManagedService s : candidates) {
-            selectedIds.add(s.getId());
-        }
-
-        Dialog d = new Dialog(this);
-        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(18), dp(18), dp(18));
-        root.setBackground(createBorderedRoundedDrawable(Color.parseColor("#09090B"), Color.parseColor("#27272A"), dp(1), dp(16)));
-
-        // Header badge
-        TextView badge = new TextView(this);
-        badge.setText("STORAGE MANAGEMENT");
-        badge.setTextSize(9f);
-        badge.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-        badge.setTextColor(Color.parseColor("#EF4444"));
-        badge.setLetterSpacing(0.08f);
-        root.addView(badge);
-
-        TextView titleTv = new TextView(this);
-        titleTv.setText("Select Services to Uninstall");
-        titleTv.setTextSize(15f);
-        titleTv.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        titleTv.setTextColor(Color.WHITE);
-        titleTv.setPadding(0, dp(2), 0, 0);
-        root.addView(titleTv);
-
-        TextView subTv = new TextView(this);
-        subTv.setText("Choose services to remove and reclaim storage:");
-        subTv.setTextSize(11f);
-        subTv.setTextColor(Color.parseColor("#A1A1AA"));
-        subTv.setPadding(0, dp(2), 0, dp(12));
-        root.addView(subTv);
-
-        // Select All Pill Card
-        LinearLayout selectAllCard = new LinearLayout(this);
-        selectAllCard.setOrientation(LinearLayout.HORIZONTAL);
-        selectAllCard.setGravity(Gravity.CENTER_VERTICAL);
-        selectAllCard.setPadding(dp(12), dp(8), dp(12), dp(8));
-        selectAllCard.setBackground(createBorderedRoundedDrawable(Color.parseColor("#121215"), Color.parseColor("#27272A"), dp(1), dp(10)));
-        LinearLayout.LayoutParams sacLp = new LinearLayout.LayoutParams(-1, -2);
-        sacLp.bottomMargin = dp(10);
-        selectAllCard.setLayoutParams(sacLp);
-
-        CheckBox selectAllCb = new CheckBox(this);
-        selectAllCb.setChecked(true);
-        selectAllCard.addView(selectAllCb);
-
-        TextView selectAllLabel = new TextView(this);
-        selectAllLabel.setText("Select All (" + candidates.size() + " installed)");
-        selectAllLabel.setTextSize(11.5f);
-        selectAllLabel.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        selectAllLabel.setTextColor(Color.WHITE);
-        selectAllLabel.setPadding(dp(8), 0, 0, 0);
-        selectAllCard.addView(selectAllLabel, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        selectAllCard.setClickable(true);
-        selectAllCard.setOnClickListener(v -> selectAllCb.setChecked(!selectAllCb.isChecked()));
-        root.addView(selectAllCard);
-
-        ScrollView sv = new ScrollView(this);
-        sv.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-
-        List<CheckBox> itemCbs = new ArrayList<>();
-        Button actionBtn = createPixelButton("UNINSTALL (" + selectedIds.size() + ")", Color.parseColor("#DC2626"), Color.WHITE);
-
-        Runnable updateButtonText = () -> {
-            actionBtn.setText("UNINSTALL (" + selectedIds.size() + ")");
-            actionBtn.setEnabled(!selectedIds.isEmpty());
-            actionBtn.setAlpha(selectedIds.isEmpty() ? 0.35f : 1.0f);
-        };
-
-        for (ManagedService s : candidates) {
-            LinearLayout itemCard = new LinearLayout(this);
-            itemCard.setOrientation(LinearLayout.HORIZONTAL);
-            itemCard.setGravity(Gravity.CENTER_VERTICAL);
-            itemCard.setPadding(dp(12), dp(10), dp(12), dp(10));
-            itemCard.setBackground(createBorderedRoundedDrawable(Color.parseColor("#121215"), Color.parseColor("#27272A"), dp(1), dp(10)));
-            LinearLayout.LayoutParams icLp = new LinearLayout.LayoutParams(-1, -2);
-            icLp.bottomMargin = dp(6);
-            itemCard.setLayoutParams(icLp);
-
-            ImageView iconView = new ImageView(this);
-            iconView.setImageResource(getServiceIconRes(s.getId()));
-            iconView.setPadding(dp(4), dp(4), dp(4), dp(4));
-            iconView.setBackground(createBorderedRoundedDrawable(Color.parseColor("#18181B"), Color.parseColor("#3F3F46"), dp(1), dp(8)));
-            itemCard.addView(iconView, new LinearLayout.LayoutParams(dp(32), dp(32)));
-
-            LinearLayout textCol = new LinearLayout(this);
-            textCol.setOrientation(LinearLayout.VERTICAL);
-            textCol.setPadding(dp(10), 0, dp(10), 0);
-
-            TextView nameTv = new TextView(this);
-            nameTv.setText(s.getDisplayName());
-            nameTv.setTextSize(12f);
-            nameTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-            nameTv.setTextColor(Color.WHITE);
-            textCol.addView(nameTv);
-
-            TextView statusTv = new TextView(this);
-            statusTv.setText(s.isRunning() ? "Running â€¢ Port " + s.getManifest().getDefaultPort() : "Stopped");
-            statusTv.setTextSize(10f);
-            statusTv.setTextColor(s.isRunning() ? Color.parseColor("#34D399") : Color.parseColor("#71717A"));
-            textCol.addView(statusTv);
-
-            itemCard.addView(textCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-            CheckBox cb = new CheckBox(this);
-            cb.setChecked(true);
-            cb.setOnCheckedChangeListener((btn, isChecked) -> {
-                if (isChecked) {
-                    selectedIds.add(s.getId());
-                } else {
-                    selectedIds.remove(s.getId());
-                }
-                selectAllCb.setOnCheckedChangeListener(null);
-                selectAllCb.setChecked(selectedIds.size() == candidates.size());
-                setupSelectAllListener(selectAllCb, candidates, itemCbs, selectedIds, updateButtonText);
-                updateButtonText.run();
-            });
-            itemCbs.add(cb);
-            itemCard.addView(cb);
-
-            itemCard.setClickable(true);
-            itemCard.setOnClickListener(v -> cb.setChecked(!cb.isChecked()));
-
-            list.addView(itemCard);
-        }
-
-        setupSelectAllListener(selectAllCb, candidates, itemCbs, selectedIds, updateButtonText);
-
-        sv.addView(list, new LinearLayout.LayoutParams(-1, -2));
-        root.addView(sv, new LinearLayout.LayoutParams(-1, dp(180)));
-
-        // Purge card
-        LinearLayout purgeCard = new LinearLayout(this);
-        purgeCard.setOrientation(LinearLayout.HORIZONTAL);
-        purgeCard.setGravity(Gravity.CENTER_VERTICAL);
-        purgeCard.setPadding(dp(10), dp(8), dp(10), dp(8));
-        purgeCard.setBackground(createBorderedRoundedDrawable(Color.argb(25, 239, 68, 68), Color.parseColor("#7F1D1D"), dp(1), dp(8)));
-        LinearLayout.LayoutParams pcLp = new LinearLayout.LayoutParams(-1, -2);
-        pcLp.topMargin = dp(8);
-        purgeCard.setLayoutParams(pcLp);
-
-        CheckBox purgeCb = new CheckBox(this);
-        purgeCb.setChecked(false);
-        purgeCard.addView(purgeCb);
-
-        TextView purgeLabel = new TextView(this);
-        purgeLabel.setText("Purge databases, configs & library indices");
-        purgeLabel.setTextSize(10.5f);
-        purgeLabel.setTextColor(Color.parseColor("#FCA5A5"));
-        purgeLabel.setPadding(dp(6), 0, 0, 0);
-        purgeCard.addView(purgeLabel, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        purgeCard.setClickable(true);
-        purgeCard.setOnClickListener(v -> purgeCb.setChecked(!purgeCb.isChecked()));
-        root.addView(purgeCard);
-
-        LinearLayout footer = new LinearLayout(this);
-        footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setPadding(0, dp(12), 0, 0);
-
-        Button cancelBtn = createOutlinePixelButton("CANCEL", Color.parseColor("#3F3F46"), Color.parseColor("#A1A1AA"));
-        cancelBtn.setTextSize(10f);
-        cancelBtn.setOnClickListener(v -> d.dismiss());
-        footer.addView(cancelBtn, new LinearLayout.LayoutParams(0, dp(38), 1.0f));
-
-        View gap = new View(this);
-        footer.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
-
-        actionBtn.setTextSize(10f);
-        actionBtn.setOnClickListener(v -> {
-            d.dismiss();
-            boolean purge = purgeCb.isChecked();
-            List<ManagedService> toUninstall = new ArrayList<>();
-            for (ManagedService s : candidates) {
-                if (selectedIds.contains(s.getId())) {
-                    toUninstall.add(s);
-                }
-            }
-            if (!toUninstall.isEmpty()) {
-                uninstallMultipleServicesSequentially(toUninstall, purge);
-            }
-        });
-        footer.addView(actionBtn, new LinearLayout.LayoutParams(0, dp(38), 1.2f));
-
-        root.addView(footer);
-        d.setContentView(root);
-        if (d.getWindow() != null) {
-            d.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            d.getWindow().setDimAmount(0.85f);
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
-            lp.copyFrom(d.getWindow().getAttributes());
-            lp.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.92);
-            lp.height = WindowManager.LayoutParams.WRAP_CONTENT;
-            d.getWindow().setAttributes(lp);
-        }
-        d.show();
-    }
-
-    private void setupSelectAllListener(CheckBox selectAllCb, List<ManagedService> candidates, List<CheckBox> itemCbs, Set<String> selectedIds, Runnable updateButtonText) {
-        selectAllCb.setOnCheckedChangeListener((btn, isChecked) -> {
-            selectedIds.clear();
-            for (CheckBox cb : itemCbs) {
-                cb.setOnCheckedChangeListener(null);
-                cb.setChecked(isChecked);
-            }
-            if (isChecked) {
-                for (ManagedService s : candidates) {
-                    selectedIds.add(s.getId());
-                }
-            }
-            for (int i = 0; i < candidates.size(); i++) {
-                ManagedService s = candidates.get(i);
-                CheckBox cb = itemCbs.get(i);
-                cb.setOnCheckedChangeListener((b, c) -> {
-                    if (c) selectedIds.add(s.getId());
-                    else selectedIds.remove(s.getId());
-                    selectAllCb.setOnCheckedChangeListener(null);
-                    selectAllCb.setChecked(selectedIds.size() == candidates.size());
-                    setupSelectAllListener(selectAllCb, candidates, itemCbs, selectedIds, updateButtonText);
-                    updateButtonText.run();
-                });
-            }
-            updateButtonText.run();
-        });
-    }
-
-    private void syncAndAutoWireAllServices() {
-        Toast.makeText(this, "Synchronizing media stack...", Toast.LENGTH_SHORT).show();
-        MediaServiceManager.getInstance(this).autoWireStack((success, statusMessage) -> {
-            Toast.makeText(this, statusMessage, Toast.LENGTH_SHORT).show();
-            refreshServicesTabUI();
-            refreshHomeServicesBadge();
-        });
-    }
-
-    private void launchMoviesStack() {
-        Toast.makeText(this, "Starting Movies Stack (Radarr + Transmission + Prowlarr + Jackett)...", Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
-            MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-            String[] servicesToStart = {"transmission", "prowlarr", "jackett", "radarr"};
-            for (String id : servicesToStart) {
-                ManagedService svc = mgr.getService(id);
-                if (svc != null && svc.isEnabled() && !svc.isRunning() && svc.isInstalled()) {
-                    mgr.startServiceByUser(id);
-                    try { Thread.sleep(1200); } catch (InterruptedException ignored) {}
-                }
-            }
-            mgr.scheduleAutoWireDebounced(2500);
-            runOnUiThread(() -> {
-                refreshServicesTabUI();
-                refreshHomeServicesBadge();
-                Toast.makeText(this, "Movies Stack started & wired.", Toast.LENGTH_SHORT).show();
-            });
-        }).start();
-    }
-
-    private void launchSeriesStack() {
-        Toast.makeText(this, "Starting TV Shows / Series Stack (Sonarr + Transmission + Prowlarr + Jackett)...", Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
-            MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-            String[] servicesToStart = {"transmission", "prowlarr", "jackett", "sonarr"};
-            for (String id : servicesToStart) {
-                ManagedService svc = mgr.getService(id);
-                if (svc != null && svc.isEnabled() && !svc.isRunning() && svc.isInstalled()) {
-                    mgr.startServiceByUser(id);
-                    try { Thread.sleep(1200); } catch (InterruptedException ignored) {}
-                }
-            }
-            mgr.scheduleAutoWireDebounced(2500);
-            runOnUiThread(() -> {
-                refreshServicesTabUI();
-                refreshHomeServicesBadge();
-                Toast.makeText(this, "TV Shows / Series Stack started & wired.", Toast.LENGTH_SHORT).show();
-            });
-        }).start();
-    }
 
     private void deleteRecursive(File fileOrDir) {
         if (fileOrDir.isDirectory()) {
@@ -8262,13 +3510,6 @@ public final class FishbowlActivity extends AppCompatActivity
             sb.append("Storage Free: ").append(h.storageFreeMb).append(" MB\n");
         }
 
-        sb.append("\n--- Managed Services ---\n");
-        MediaServiceManager mgr = MediaServiceManager.getInstance(this);
-        for (ManagedService s : mgr.getAllServices()) {
-            sb.append(s.getId()).append(": ").append(s.getState().name())
-                    .append(" | Port: ").append(s.getManifest().getDefaultPort())
-                    .append(" | Installed: ").append(s.isInstalled()).append("\n");
-        }
 
         sb.append("\n--- Recent Jellyfin Logs (Sanitized) ---\n");
         String logs = controller != null ? controller.getLogs() : "";
@@ -8292,6 +3533,120 @@ public final class FishbowlActivity extends AppCompatActivity
     // -- Tab 3: Logs View -------------------------------------------------------
 
     // -- Legacy Logs Tab Stub ----------------------------------------------------
+
+    private void appendColorizedLine(SpannableStringBuilder ssb, String rawLine) {
+        if (rawLine == null || rawLine.trim().isEmpty()) return;
+        String line = rawLine.trim();
+        if (line.startsWith("[JELLYFIN]")) line = line.substring("[JELLYFIN]".length()).trim();
+
+        // Determine level: ERR, WRN, INF, DBG
+        String lower = line.toLowerCase(Locale.ROOT);
+        int levelColor = Color.parseColor("#34D399"); // Mint/Sage for INFO default
+        String levelBadge = "INF";
+        if (lower.contains("[err]") || lower.contains("[error]") || lower.contains("error:")
+                || lower.contains("fail") || lower.contains("exception") || lower.contains("[ftl]")
+                || lower.contains("fatal")) {
+            levelColor = getDangerColor(); // Bright Red
+            levelBadge = "ERR";
+        } else if (lower.contains("[wrn]") || lower.contains("[warn]") || lower.contains("warning:")) {
+            levelColor = getWarningColor(); // Warm Safety Orange
+            levelBadge = "WRN";
+        } else if (lower.contains("[dbg]") || lower.contains("[debug]")) {
+            levelColor = Color.parseColor("#94A3B8"); // Slate
+            levelBadge = "DBG";
+        }
+
+        // If level filter is active, check match
+        if ("ERROR".equals(selectedLogLevel) && !levelBadge.equals("ERR")) return;
+        if ("WARNING".equals(selectedLogLevel) && !levelBadge.equals("WRN") && !levelBadge.equals("ERR")) return;
+        if ("INFO".equals(selectedLogLevel) && !levelBadge.equals("INF")) return;
+
+        // Service tag color
+        int serviceColor = getServiceColor("JELLYFIN");
+
+        int tagStart = ssb.length();
+        ssb.append("[JELLYFIN] ");
+        int tagEnd = ssb.length();
+        ssb.setSpan(new ForegroundColorSpan(serviceColor), tagStart, tagEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        ssb.setSpan(new StyleSpan(Typeface.BOLD), tagStart, tagEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+
+        // Clean up redundant Microsoft/Emby namespaces in line
+        String cleanLine = line.replace("Microsoft.Hosting.Lifetime: ", "")
+                .replace("Jellyfin.Server.Implementations.ApplicationHost: ", "App: ")
+                .replace("Emby.Server.Implementations.HttpServer.HttpListenerHost: ", "Http: ")
+                .replace("Emby.Server.Implementations.IO.LibraryMonitor: ", "Library: ")
+                .replace("Emby.Server.Implementations.ScheduledTasks.TaskManager: ", "Task: ");
+
+        // Append and color body text
+        int lineStart = ssb.length();
+        ssb.append(cleanLine).append("\n");
+        int lineEnd = ssb.length();
+
+        int msgColor = levelBadge.equals("ERR") ? Color.parseColor("#FCA5A5")
+                : (levelBadge.equals("WRN") ? Color.parseColor("#FDE68A") : Color.parseColor("#D4D4D8"));
+        ssb.setSpan(new ForegroundColorSpan(msgColor), lineStart, lineEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    private void refreshUnifiedLogsDisplay() {
+        if (logsOutputText == null) return;
+
+        SpannableStringBuilder ssb = new SpannableStringBuilder();
+        int lineCount = 0;
+
+        if (!JellyfinBootstrapper.isInitialized(this)) {
+            logsOutputText.setText("--- Jellyfin server runtime is not installed ---");
+            logsOutputText.setTextColor(Color.parseColor("#71717A"));
+            if (logsStatusSubtitle != null) logsStatusSubtitle.setText("Not installed");
+            return;
+        }
+        if (controller != null) {
+            String raw = showingDiskLog ? controller.getDiskLogs() : controller.getLogs();
+            if (showingDiskLog && (raw == null || raw.isEmpty())) raw = controller.getLogs();
+            if (raw != null && !raw.isEmpty()) {
+                String[] lines = raw.split("\n");
+                for (int i = Math.max(0, lines.length - 250); i < lines.length; i++) {
+                    appendColorizedLine(ssb, lines[i]);
+                    lineCount++;
+                }
+            }
+            if (lineCount == 0 && controller.getPreservedErrorCount() > 0) {
+                String errs = controller.getPreservedErrorLogs();
+                if (errs != null && !errs.isEmpty()) {
+                    for (String l : errs.split("\n")) {
+                        appendColorizedLine(ssb, l);
+                        lineCount++;
+                    }
+                }
+            }
+        }
+
+        if (ssb.length() == 0) {
+            logsOutputText.setText("--- No logs recorded for [" + "JELLYFIN" + "] with filter [" + selectedLogLevel + "] ---");
+            logsOutputText.setTextColor(Color.parseColor("#71717A"));
+        } else {
+            logsOutputText.setText(ssb);
+        }
+
+        if (logsStatusSubtitle != null) {
+            logsStatusSubtitle.setText("[JELLYFIN] - " + lineCount + " lines (" + selectedLogLevel + ") - Auto-scroll: " + (autoScrollEnabled ? "ON" : "OFF"));
+        }
+
+        if (autoScrollEnabled && logsScrollView != null) {
+            logsScrollView.postDelayed(() -> {
+                if (logsScrollView != null) {
+                    View child = logsScrollView.getChildAt(0);
+                    if (child != null) {
+                        int diff = child.getBottom() - (logsScrollView.getHeight() + logsScrollView.getScrollY());
+                        if (diff <= dp(140)) {
+                            logsScrollView.fullScroll(View.FOCUS_DOWN);
+                        }
+                    } else {
+                        logsScrollView.fullScroll(View.FOCUS_DOWN);
+                    }
+                }
+            }, 40);
+        }
+    }
 
     private View buildLogsTab() {
         return new View(this);
@@ -8822,7 +4177,7 @@ public final class FishbowlActivity extends AppCompatActivity
             storageHeaderTitle.setText(MediaStorageManager.formatBytes(totalHardwareUsed) + " App Footprint");
         }
         if (storageHeaderSubtitle != null) {
-            storageHeaderSubtitle.setText("Hardware storage • Companion runtimes, databases & cache");
+            storageHeaderSubtitle.setText("Hardware storage • Server runtime, databases & cache");
         }
 
         if (storageBarContainer != null) {
@@ -8844,13 +4199,10 @@ public final class FishbowlActivity extends AppCompatActivity
             storageLegendContainer.removeAllViews();
 
             View compItem = createStorageBreakdownItem(
-                    Color.parseColor("#F59E0B"), "Companion Runtimes & Binaries",
-                    "Core packages (.NET 10, Python, FFmpeg, Servarr) • Tap for details", runtimeBytes, totalHardwareUsed);
-            compItem.setClickable(true);
-            compItem.setFocusable(true);
+                    Color.parseColor("#F59E0B"), "Server Runtime",
+                    "Jellyfin, .NET, FFmpeg and tools", runtimeBytes, totalHardwareUsed);
             compItem.setBackground(createBorderedRoundedDrawable(Color.TRANSPARENT, Color.argb(18, 255, 255, 255), dp(1), dp(6)));
             compItem.setPadding(dp(6), dp(4), dp(6), dp(4));
-            compItem.setOnClickListener(v -> showCompanionStorageBreakdownDialog());
             storageLegendContainer.addView(compItem);
             storageLegendContainer.addView(createSettingsDivider());
 
@@ -8875,154 +4227,6 @@ public final class FishbowlActivity extends AppCompatActivity
             cacheItem.setOnClickListener(v -> showCacheStorageBreakdownDialog());
             storageLegendContainer.addView(cacheItem);
         }
-    }
-
-    private void showCompanionStorageBreakdownDialog() {
-        OledProgressDialog progress = showOledProgressDialog("ANALYZING RUNTIMES", "Calculating itemized companion breakdown...");
-        new Thread(() -> {
-            try {
-                File home = com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR;
-                File prefix = com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR;
-                File servicesDir = new File(home, "services");
-
-                long usrBytes = calculateDirSize(prefix);
-
-                // Granular breakdown of /usr system directory
-                File dotnetDir = new File(prefix, "lib/dotnet");
-                long dotnetBytes = calculateDirSize(dotnetDir);
-
-                File jfBinDir = new File(prefix, "lib/jellyfin");
-                long jfBinBytes = calculateDirSize(jfBinDir);
-
-                long pyBytes = 0;
-                File libDir = new File(prefix, "lib");
-                if (libDir.exists() && libDir.isDirectory()) {
-                    File[] sub = libDir.listFiles();
-                    if (sub != null) {
-                        for (File f : sub) {
-                            if (f.getName().startsWith("python3")) {
-                                pyBytes += calculateDirSize(f);
-                            }
-                        }
-                    }
-                }
-
-                File ffmpegOpt = new File(prefix, "opt/jellyfin");
-                File ffmpegBin = new File(prefix, "bin/ffmpeg");
-                File ffprobeBin = new File(prefix, "bin/ffprobe");
-                long ffmpegBytes = calculateDirSize(ffmpegOpt) + (ffmpegBin.exists() ? ffmpegBin.length() : 0) + (ffprobeBin.exists() ? ffprobeBin.length() : 0);
-
-                long baseSysBytes = Math.max(0, usrBytes - dotnetBytes - jfBinBytes - pyBytes - ffmpegBytes);
-                final long finalPyBytes = pyBytes;
-
-                // Granular breakdown of /services directory
-                long radarrBytes = calculateDirSize(new File(servicesDir, "radarr"));
-                long sonarrBytes = calculateDirSize(new File(servicesDir, "sonarr"));
-                long prowlarrBytes = calculateDirSize(new File(servicesDir, "prowlarr"));
-                long jackettBytes = calculateDirSize(new File(servicesDir, "jackett"));
-                long lidarrBytes = calculateDirSize(new File(servicesDir, "lidarr"));
-                long bazarrBytes = calculateDirSize(new File(servicesDir, "bazarr"));
-                long seerrBytes = calculateDirSize(new File(servicesDir, "seerr"));
-
-                File radarrBak = new File(servicesDir, "radarr.bak");
-                long radarrBakBytes = radarrBak.exists() ? calculateDirSize(radarrBak) : 0;
-
-                long totalBytes = usrBytes + radarrBytes + sonarrBytes + prowlarrBytes + jackettBytes + lidarrBytes + bazarrBytes + seerrBytes + radarrBakBytes;
-
-                runOnUiThread(() -> {
-                    progress.dismiss();
-
-                    LinearLayout content = new LinearLayout(this);
-                    content.setOrientation(LinearLayout.VERTICAL);
-                    content.setPadding(0, dp(4), 0, dp(8));
-
-                    TextView sub = new TextView(this);
-                    sub.setText("Total Companion & Runtime Footprint: " + MediaStorageManager.formatBytes(totalBytes));
-                    sub.setTextSize(11f);
-                    sub.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-                    sub.setTextColor(Color.parseColor("#F59E0B"));
-                    sub.setPadding(0, 0, 0, dp(12));
-                    content.addView(sub);
-
-                    if (dotnetBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#512BD4"), ".NET 10 Runtime Engine", "Cross-platform CLR host (/usr/lib/dotnet)", dotnetBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-                    if (jfBinBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#AB03A9"), "Jellyfin Server Core Binaries", "Server assembly DLLs & assets (/usr/lib/jellyfin)", jfBinBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-                    if (finalPyBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#3776AB"), "Python 3 Runtime & Standard Libs", "Automation & FlareSolverr runtime (/usr/lib/python3.*)", finalPyBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-                    if (ffmpegBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#007808"), "FFmpeg Transcoding Engine", "Media encoding libraries & binaries (/usr/opt/jellyfin)", ffmpegBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-                    if (baseSysBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#71717A"), "Base Linux System & Packages", "Shell tools, shared libraries & utilities (/usr)", baseSysBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-
-                    if (radarrBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#FF9E20"), "Radarr (Movies Manager)", "/services/radarr", radarrBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-                    if (sonarrBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#CCFBFA"), "Sonarr (TV Shows Manager)", "/services/sonarr", sonarrBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-                    if (prowlarrBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#FFFC8C"), "Prowlarr (Indexer Proxy)", "/services/prowlarr", prowlarrBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-                    if (jackettBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#F97316"), "Jackett (Indexer Proxy)", "/services/jackett", jackettBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-                    if (lidarrBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#769826"), "Lidarr (Music Manager)", "/services/lidarr", lidarrBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-                    if (bazarrBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#5D9253"), "Bazarr (Subtitles Engine)", "/services/bazarr", bazarrBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-                    if (seerrBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#55A9A0"), "Seerr (Media Requests)", "/services/seerr", seerrBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-                    }
-
-                    if (radarrBakBytes > 0) {
-                        content.addView(createStorageBreakdownItem(Color.parseColor("#EF4444"), "Radarr Backup (.bak)", "Old installation backup file/folder", radarrBakBytes, totalBytes));
-                        content.addView(createSettingsDivider());
-
-                        Button btnCleanBak = createOutlinePixelButton("RECLAIM " + MediaStorageManager.formatBytes(radarrBakBytes) + " (DELETE .BAK)", Color.parseColor("#EF4444"), Color.parseColor("#EF4444"));
-                        btnCleanBak.setTextSize(10f);
-                        btnCleanBak.setOnClickListener(v -> {
-                            new Thread(() -> {
-                                MediaServiceManager.deleteRecursive(radarrBak);
-                                runOnUiThread(() -> {
-                                    Toast.makeText(this, "Cleaned backup files! " + MediaStorageManager.formatBytes(radarrBakBytes) + " reclaimed.", Toast.LENGTH_LONG).show();
-                                    refreshStorageBar();
-                                });
-                            }).start();
-                        });
-                        LinearLayout.LayoutParams cLp = new LinearLayout.LayoutParams(-1, dp(38));
-                        cLp.topMargin = dp(8);
-                        content.addView(btnCleanBak, cLp);
-                    }
-
-                    showOledDialog("Companion Runtimes & Binaries", "Itemized breakdown of installed packages and services", content, null, 0, null, "CLOSE", null);
-                });
-            } catch (Throwable t) {
-                runOnUiThread(() -> {
-                    progress.dismiss();
-                    Toast.makeText(this, "Failed to analyze storage: " + t.getMessage(), Toast.LENGTH_SHORT).show();
-                });
-            }
-        }).start();
     }
 
     private void showJellyfinDatabaseBreakdownDialog() {
@@ -9286,73 +4490,6 @@ public final class FishbowlActivity extends AppCompatActivity
         card.addView(autoStartAppRow);
         card.addView(createSettingsDivider());
 
-        // Row 1A-2: Auto-Start Companion Services
-        LinearLayout autoStartCompRow = new LinearLayout(this);
-        autoStartCompRow.setOrientation(LinearLayout.HORIZONTAL);
-        autoStartCompRow.setGravity(Gravity.CENTER_VERTICAL);
-        autoStartCompRow.setPadding(0, dp(2), 0, dp(4));
-
-        LinearLayout asCompTextCol = new LinearLayout(this);
-        asCompTextCol.setOrientation(LinearLayout.VERTICAL);
-        TextView asCompTitle = new TextView(this);
-        asCompTitle.setText("Auto-Start Companion Services");
-        asCompTitle.setTextSize(13.5f);
-        asCompTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        asCompTitle.setTextColor(Color.parseColor("#F4F4F5"));
-        asCompTextCol.addView(asCompTitle);
-
-        TextView asCompSub = new TextView(this);
-        asCompSub.setText("Automatically launch companion services (Radarr, Sonarr, etc.) when Pocketfin starts. Disabled by default to prevent port conflicts.");
-        asCompSub.setTextSize(11f);
-        asCompSub.setTextColor(Color.parseColor("#71717A"));
-        asCompSub.setPadding(0, dp(2), 0, 0);
-        asCompTextCol.addView(asCompSub);
-        autoStartCompRow.addView(asCompTextCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        Switch autoStartCompSwitch = new Switch(this);
-        boolean compAutoStart = MediaServiceManager.getInstance(this).isCompanionAutoStartEnabled();
-        autoStartCompSwitch.setChecked(compAutoStart);
-        autoStartCompSwitch.setOnCheckedChangeListener((v, checked) -> {
-            MediaServiceManager.getInstance(this).setCompanionAutoStartEnabled(checked);
-            Toast.makeText(this, checked ? "Companion auto-start enabled." : "Companion auto-start disabled (on-demand only).", Toast.LENGTH_SHORT).show();
-        });
-        autoStartCompRow.addView(autoStartCompSwitch);
-        card.addView(autoStartCompRow);
-        card.addView(createSettingsDivider());
-
-        // Row 1B: Media Stack Subsystem (Companion Services)
-        LinearLayout mediaStackRow = new LinearLayout(this);
-        mediaStackRow.setOrientation(LinearLayout.HORIZONTAL);
-        mediaStackRow.setGravity(Gravity.CENTER_VERTICAL);
-        mediaStackRow.setPadding(0, dp(2), 0, dp(4));
-
-        LinearLayout msTextCol = new LinearLayout(this);
-        msTextCol.setOrientation(LinearLayout.VERTICAL);
-        TextView msTitle = new TextView(this);
-        msTitle.setText("Media Stack Subsystem");
-        msTitle.setTextSize(13.5f);
-        msTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        msTitle.setTextColor(Color.parseColor("#F4F4F5"));
-        msTextCol.addView(msTitle);
-
-        TextView msSub = new TextView(this);
-        msSub.setText("Enable Radarr, Sonarr, Seerr, Prowlarr & companion services. Disable for Jellyfin-only mode to save storage.");
-        msSub.setTextSize(11f);
-        msSub.setTextColor(Color.parseColor("#71717A"));
-        msSub.setPadding(0, dp(2), 0, 0);
-        msTextCol.addView(msSub);
-        mediaStackRow.addView(msTextCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
-
-        Switch mediaStackSwitch = new Switch(this);
-        mediaStackSwitch.setChecked(isMediaStackEnabled());
-        mediaStackSwitch.setOnCheckedChangeListener((v, checked) -> {
-            setMediaStackEnabled(checked);
-            Toast.makeText(this, checked ? "Media Stack enabled." : "Media Stack disabled (Jellyfin-only mode).", Toast.LENGTH_SHORT).show();
-        });
-        mediaStackRow.addView(mediaStackSwitch);
-        card.addView(mediaStackRow);
-        card.addView(createSettingsDivider());
-
         // Row 2: Quick Settings Tile
         LinearLayout qsRow = new LinearLayout(this);
         qsRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -9413,7 +4550,7 @@ public final class FishbowlActivity extends AppCompatActivity
         card.addView(diagTitle);
 
         TextView diagSub = new TextView(this);
-        diagSub.setText("Audit companion service ports (collisions / zombies), device ABI compatibility, and disk headroom.");
+        diagSub.setText("Check the server port, device ABI compatibility, and disk headroom.");
         diagSub.setTextSize(11f);
         diagSub.setTextColor(Color.parseColor("#71717A"));
         diagSub.setPadding(0, dp(2), 0, dp(12));
@@ -10513,8 +5650,6 @@ public final class FishbowlActivity extends AppCompatActivity
             mainHandler.postDelayed(() -> triggerServerAction(JellyfinServerService.ACTION_START_ALL), 1000);
             Toast.makeText(this, "Restarting all services...", Toast.LENGTH_SHORT).show();
             mainHandler.postDelayed(() -> {
-                refreshServicesTabUI();
-                refreshHomeServicesBadge();
                 updateBackupStatusUI();
             }, 1200);
         });
@@ -10791,7 +5926,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
         // Subheading: Media Stack & Service Versions
         TextView stackHeading = new TextView(this);
-        stackHeading.setText("MEDIA STACK & SERVICE VERSIONS");
+        stackHeading.setText("SERVER VERSION");
         stackHeading.setTextSize(10.5f);
         stackHeading.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         stackHeading.setTextColor(getAccentColor());
@@ -10803,7 +5938,6 @@ public final class FishbowlActivity extends AppCompatActivity
             content.addView(buildSpecRow(svc.displayName, "v" + svc.installedVersion));
             content.addView(createSettingsDivider());
         }
-
 
         // Subheading: Open Source Licensing
         TextView licHeading = new TextView(this);
@@ -10823,15 +5957,7 @@ public final class FishbowlActivity extends AppCompatActivity
         content.addView(createSettingsDivider());
         content.addView(buildSpecRow("Microsoft .NET Runtime", "MIT License"));
         content.addView(createSettingsDivider());
-        content.addView(buildSpecRow("Transmission Daemon", "GNU GPL v2.0 / v3.0"));
-        content.addView(createSettingsDivider());
-        content.addView(buildSpecRow("Jackett Indexer Proxy", "GNU GPL v2.0"));
-        content.addView(createSettingsDivider());
         content.addView(buildSpecRow("Termux Android Environment", "Apache License 2.0"));
-        content.addView(createSettingsDivider());
-        content.addView(buildSpecRow("Servarr Stack (Radarr/Sonarr/Lidarr/Prowlarr)", "GNU GPL v3.0"));
-        content.addView(createSettingsDivider());
-        content.addView(buildSpecRow("Bazarr Subtitle Manager", "GNU GPL v3.0"));
         content.addView(createSettingsDivider());
         content.addView(buildSpecRow("Jellyseerr Media Requests", "MIT License"));
         content.addView(createSettingsDivider());
@@ -10892,27 +6018,11 @@ public final class FishbowlActivity extends AppCompatActivity
                 + "Copyright (c) FFmpeg Developers\n\n"
                 + "4. Microsoft .NET Runtime (MIT)\n"
                 + "Copyright (c) .NET Foundation and Contributors\n\n"
-                + "5. Transmission Daemon (GPL-2.0 / GPL-3.0)\n"
-                + "Copyright (c) Transmission Project\n\n"
-                + "6. Jackett Torrent Indexer Proxy (GPL-2.0)\n"
-                + "Copyright (c) Jackett Contributors\n"
-                + "Licensed under the GNU General Public License v2.0.\n\n"
-                + "7. Termux Android Environment (Apache-2.0)\n"
+                + "5. Termux Android Environment (Apache-2.0)\n"
                 + "Copyright (c) Termux Open Source Project\n\n"
-                + "8. Servarr Stack (Radarr, Sonarr, Lidarr, Prowlarr) (GPL-3.0)\n"
-                + "Copyright (c) Servarr Development Team\n\n"
-                + "9. Bazarr Subtitles (GPL-3.0)\n"
-                + "Copyright (c) Bazarr Contributors\n"
-                + "Licensed under the GNU General Public License v3.0.\n\n"
-                + "10. Jellyseerr / Overseerr (MIT)\n"
-                + "Copyright (c) Overseerr & Jellyseerr Contributors\n"
-                + "Licensed under the MIT License.\n\n"
-                + "11. FlareSolverr Proxy (MIT)\n"
-                + "Copyright (c) FlareSolverr Contributors\n"
-                + "Licensed under the MIT License.\n\n"
-                + "12. Legal & Anti-Piracy Policy\n"
+                + "6. Legal & Anti-Piracy Policy\n"
                 + "Pocketfin is a personal homelab management utility and does not host, index, or distribute copyrighted media. End users are solely responsible for ensuring compliance with all applicable copyright and intellectual property laws.\n\n"
-                + "13. AI-Assisted Development Disclosure\n"
+                + "7. AI-Assisted Development Disclosure\n"
                 + "Pocketfin is developed and maintained with the assistance of artificial intelligence systems (Google DeepMind Antigravity and Gemini CLI) and empirically verified on physical hardware.\n";
         tv.setText(licText);
 

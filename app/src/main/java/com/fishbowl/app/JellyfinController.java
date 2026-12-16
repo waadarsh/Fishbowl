@@ -762,7 +762,7 @@ public class JellyfinController {
             } else if (isHealthy()) {
                 appendLogLocked("launchServer: Port 8096 occupied by external or unmanaged process. Reclaiming port before launch...");
                 try {
-                    com.fishbowl.app.services.MediaServiceManager.getInstance(ctx != null ? ctx : appContext).killProcessByPattern("jellyfin.dll");
+                    ServerPrograms.killLeftoverServer();
                 } catch (Throwable ignored) {}
                 try {
                     Thread.sleep(600);
@@ -775,11 +775,6 @@ public class JellyfinController {
                     return;
                 }
             }
-
-            // Automatically terminate any orphaned zombie processes occupying media service ports
-            try {
-                com.fishbowl.app.services.MediaServiceManager.getInstance(ctx != null ? ctx : appContext).reclaimAllZombiePorts();
-            } catch (Throwable ignored) {}
 
             // Pre-flight database integrity verification & auto-healing
             try {
@@ -1145,7 +1140,7 @@ public class JellyfinController {
                 jellyfinProcess = null;
                 if (isHealthy()) {
                     try {
-                        com.fishbowl.app.services.MediaServiceManager.getInstance(appContext).killProcessByPattern("jellyfin.dll");
+                        ServerPrograms.killLeftoverServer();
                     } catch (Throwable ignored) {}
                 }
                 if (currentState != State.STOPPED) setStateLocked(State.STOPPED);
@@ -1182,11 +1177,7 @@ public class JellyfinController {
 
     /** Wait until port 8096 is released before restart. */
     private void waitForPortRelease() {
-        try {
-            if (appContext != null) {
-                com.fishbowl.app.services.MediaServiceManager.getInstance(appContext).reclaimPort(8096, "jellyfin");
-            }
-        } catch (Throwable ignored) {}
+        ServerPrograms.killLeftoverServer();
         long deadline = System.currentTimeMillis() + PORT_RELEASE_TIMEOUT_S * 1000L;
         while (System.currentTimeMillis() < deadline) {
             if (!isHealthy()) return;

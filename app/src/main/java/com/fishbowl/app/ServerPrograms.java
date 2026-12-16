@@ -48,6 +48,22 @@ public final class ServerPrograms {
         }
     }
 
+    /** Ends a server of ours that outlived the app process. Android only shows us our own processes. */
+    public static void killLeftoverServer() {
+        File[] processes = new File("/proc").listFiles();
+        if (processes == null) return;
+        for (File process : processes) {
+            try {
+                int pid = Integer.parseInt(process.getName());
+                if (pid == android.os.Process.myPid()) continue;
+                String command = new String(java.nio.file.Files.readAllBytes(new File(process, "cmdline").toPath()));
+                if (command.contains("jellyfin.dll")) android.os.Process.killProcess(pid);
+            } catch (Exception ignored) {
+                // not a process folder, or it has already exited
+            }
+        }
+    }
+
     /** The command that runs a .NET program: our launcher, the runtime folder, the host library. */
     public static List<String> dotnet(Context context, File prefixDir, File program) {
         File root = new File(prefixDir, "lib/dotnet");

@@ -515,8 +515,6 @@ public final class BackupRestoreManager {
                 // 3. Quiesce services before touching live data
                 postProgress(callback, "Quiescing active services...");
                 try {
-                    com.fishbowl.app.services.MediaServiceManager msm = com.fishbowl.app.services.MediaServiceManager.getInstance(context);
-                    if (msm != null) msm.stopAllServices();
                     JellyfinController jc = JellyfinController.getInstance();
                     if (jc != null) jc.stop();
                 } catch (Throwable t) {

@@ -3,7 +3,7 @@
     <string name="application_name">Pocketfin</string>
     <string name="fishbowl_name">Pocketfin</string>
     <string name="shared_user_label">Pocketfin user</string>
-    <string name="fishbowl_widget_desc">Start, restart, stop, and monitor Pocketfin and companion media services with live runtime.</string>
+    <string name="fishbowl_widget_desc">Start, restart, stop, and monitor the Pocketfin server.</string>
     <string name="fishbowl_services_widget_name">Pocketfin Services</string>
     <string name="fishbowl_services_widget_desc">Glanceable service logos to individually start and stop installed media daemons.</string>
     <string name="quick_settings_tile_label">Jellyfin</string>

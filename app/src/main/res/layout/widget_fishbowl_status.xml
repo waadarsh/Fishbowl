@@ -104,7 +104,7 @@
             android:ellipsize="end"
             android:lineSpacingExtra="2dp"
             android:maxLines="3"
-            android:text="Tap START to boot Jellyfin &amp; companion daemons"
+            android:text="Tap START to boot Jellyfin"
             android:textColor="#52525B"
             android:textSize="9.5sp"
             android:typeface="monospace" />
