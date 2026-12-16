@@ -11,7 +11,7 @@ Release builds need your own signing key, given through `FISHBOWL_RELEASE_KEYSTO
 Keep the key outside git.
 
 <p align="center">
-  <img src="art/fishbowl_logo.svg" width="120" height="120" alt="Fishbowl Logo" />
+  <img src="art/pocketfin_logo.svg" width="120" height="120" alt="Pocketfin Logo" />
 </p>
 
 <h1 align="center">Pocketfin</h1>
