@@ -49,7 +49,7 @@ import java.util.zip.ZipOutputStream;
 public final class BackupRestoreManager {
     private static final String TAG = "BackupRestoreManager";
     public static final String BACKUP_DIR_NAME = "Backups";
-    public static final String LEGACY_BACKUP_DIR_NAME = "FishBowl_Backups";
+    public static final String LEGACY_BACKUP_DIR_NAME = "PocketfinBackups";
     public static final String META_FILENAME = "fishbowl_backup_meta.json";
 
     public static final String PREF_LAST_BACKUP_TIME = "last_backup_timestamp";
@@ -1065,7 +1065,7 @@ public final class BackupRestoreManager {
     }
 
     private static boolean restoreFromBestBackup(Context context, File jfDataDir, File liveDb) {
-        // Priority 1: Full ZIP backups in getBackupDirectory(context) and legacy FishBowl_Backups
+        // Priority 1: Full ZIP backups in getBackupDirectory(context) and the Downloads fallback
         List<File> backupDirs = new ArrayList<>();
         File primaryBackupsDir = context != null ? getBackupDirectory(context) : null;
         if (primaryBackupsDir != null) backupDirs.add(primaryBackupsDir);
@@ -1087,10 +1087,9 @@ public final class BackupRestoreManager {
             }
         }
 
-        // Priority 2: Persistent mirrored db /sdcard/FishbowlMedia/data/jellyfin.db (and legacy /sdcard/Fishbowl/data/jellyfin.db)
+        // Priority 2: Persistent mirrored db /sdcard/PocketfinMedia/data/jellyfin.db
         List<File> mirroredCandidates = new ArrayList<>();
         mirroredCandidates.add(new File(MediaStorageManager.DEFAULT_MEDIA_ROOT, "data/jellyfin.db"));
-        mirroredCandidates.add(new File(Environment.getExternalStorageDirectory(), "Fishbowl/data/jellyfin.db"));
         for (File mirroredDb : mirroredCandidates) {
             if (mirroredDb.exists() && isDatabaseHealthy(mirroredDb)) {
                 try {
@@ -1122,7 +1121,7 @@ public final class BackupRestoreManager {
         List<File> candidates = new ArrayList<>();
         if (primaryBackupsDir != null) candidates.add(new File(primaryBackupsDir, "auto_jellyfin_backup.db"));
         candidates.add(new File(MediaStorageManager.DEFAULT_MEDIA_ROOT, "Backups/auto_jellyfin_backup.db"));
-        candidates.add(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "FishBowl_Backups/auto_jellyfin_backup.db"));
+        candidates.add(new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), LEGACY_BACKUP_DIR_NAME + "/auto_jellyfin_backup.db"));
         for (File candidate : candidates) {
             if (candidate.exists() && isDatabaseHealthy(candidate)) {
                 try {
@@ -1207,7 +1206,7 @@ public final class BackupRestoreManager {
 
     /**
      * Automatically mirrors the core Jellyfin user database (accounts, libraries, playback state)
-     * to persistent external storage (/sdcard/Fishbowl/data/ and Download/FishBowl_Backups/)
+     * to persistent external storage (PocketfinMedia/data and the backup folder)
      * with atomic file writing and strict PRAGMA quick_check integrity verification.
      */
     public static void autoBackupJellyfinDatabase(Context context) {
@@ -1223,7 +1222,7 @@ public final class BackupRestoreManager {
                     return;
                 }
 
-                // 1. Primary destination: /sdcard/FishbowlMedia/data/jellyfin.db
+                // 1. Primary destination: /sdcard/PocketfinMedia/data/jellyfin.db
                 File fishbowlDataDir = new File(MediaStorageManager.DEFAULT_MEDIA_ROOT, "data");
                 if (!fishbowlDataDir.exists()) fishbowlDataDir.mkdirs();
 
@@ -1250,7 +1249,7 @@ public final class BackupRestoreManager {
                     Log.w(TAG, "Target1 backup failed integrity check — temporary files discarded.");
                 }
 
-                // 2. Secondary backup: Download/FishBowl_Backups/auto_jellyfin_backup.db
+                // 2. Secondary backup: the backup folder
                 if (context != null) {
                     File backupsDir = getBackupDirectory(context);
                     if (backupsDir != null && backupsDir.exists()) {

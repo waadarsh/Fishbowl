@@ -64,7 +64,7 @@ public final class JellyfinStorageActivity extends AppCompatActivity {
     private static final int COLOR_DANGER = Color.parseColor("#FF1744");
 
     private SharedPreferences prefs;
-    private String activeSelectedPath = "/storage/emulated/0/FishbowlMedia/Movies";
+    private String activeSelectedPath = "/storage/emulated/0/PocketfinMedia/Movies";
     private LinearLayout drivesContainer;
     private LinearLayout savedListContainer;
     private TextView activePathText;
@@ -95,9 +95,9 @@ public final class JellyfinStorageActivity extends AppCompatActivity {
                                 new AlertDialog.Builder(this)
                                         .setTitle("External USB Storage Notice")
                                         .setMessage("Storage Access Framework (SAF) permission granted for:\n\n" + resolved +
-                                                "\n\nImportant: On standard Android 11+ devices, Android's security sandbox (SELinux/Scoped Storage) allows Java apps to view external USB drives via SAF, but blocks native Linux processes like Jellyfin and FFmpeg from accessing USB paths directly via POSIX.\n\nRecommended: For seamless playback, store media in Internal Storage (/storage/emulated/0/FishbowlMedia/Movies).")
+                                                "\n\nImportant: On standard Android 11+ devices, Android's security sandbox (SELinux/Scoped Storage) allows Java apps to view external USB drives via SAF, but blocks native Linux processes like Jellyfin and FFmpeg from accessing USB paths directly via POSIX.\n\nRecommended: For seamless playback, store media in Internal Storage (/storage/emulated/0/PocketfinMedia/Movies).")
                                         .setPositiveButton("SWITCH TO INTERNAL", (d, w) -> {
-                                            String internalPath = "/storage/emulated/0/FishbowlMedia/Movies";
+                                            String internalPath = "/storage/emulated/0/PocketfinMedia/Movies";
                                             setActivePath(internalPath, true);
                                             refreshUI();
                                         })
@@ -131,7 +131,7 @@ public final class JellyfinStorageActivity extends AppCompatActivity {
                 prefs.edit().putString("last_selected_path", activeSelectedPath).apply();
             }
         } else {
-            activeSelectedPath = "/storage/emulated/0/FishbowlMedia/Movies";
+            activeSelectedPath = "/storage/emulated/0/PocketfinMedia/Movies";
         }
 
         setContentView(buildView());
@@ -512,7 +512,7 @@ public final class JellyfinStorageActivity extends AppCompatActivity {
                 activePathStatus.setText("FOLDER NOT DETECTED (Directory not found on disk. Grant access via BROWSE SAF or use Internal Storage)");
                 activePathStatus.setTextColor(COLOR_WARNING);
             } else if (ver.hasPermissionError || !ver.canRead || !ver.posixAccessible) {
-                activePathStatus.setText("SELINUX PERMISSION BLOCKED (Android blocks native Jellyfin from reading this path. Use Internal Storage /storage/emulated/0/FishbowlMedia/)");
+                activePathStatus.setText("SELINUX PERMISSION BLOCKED (Android blocks native Jellyfin from reading this path. Use Internal Storage /storage/emulated/0/PocketfinMedia/)");
                 activePathStatus.setTextColor(COLOR_DANGER);
             } else if (ver.mediaFileCount == 0 && ver.itemCount == 0) {
                 activePathStatus.setText("EMPTY FOLDER DETECTED (0 media files found - Jellyfin library will be empty)");
@@ -608,10 +608,10 @@ public final class JellyfinStorageActivity extends AppCompatActivity {
                 for (String folder : drive.mediaFolders) {
                     String fullFolder = drive.rootPath + "/" + folder;
                     String displayLabel;
-                    if ("FishbowlMedia".equalsIgnoreCase(folder)) {
+                    if ("PocketfinMedia".equalsIgnoreCase(folder)) {
                         displayLabel = "All Media";
-                    } else if (folder.startsWith("FishbowlMedia/")) {
-                        displayLabel = folder.substring("FishbowlMedia/".length());
+                    } else if (folder.startsWith("PocketfinMedia/")) {
+                        displayLabel = folder.substring("PocketfinMedia/".length());
                     } else if (folder.contains("dev.waadarsh.pocketfin/files")) {
                         displayLabel = "App Data";
                     } else {
@@ -790,9 +790,9 @@ public final class JellyfinStorageActivity extends AppCompatActivity {
             new AlertDialog.Builder(this)
                     .setTitle("External USB Storage - POSIX Blocked")
                     .setMessage("This folder is verified via Android Storage Access Framework (SAF), but Android Scoped Storage blocks native Linux processes like Jellyfin from reading files directly at:\n\n" + normalizedPath +
-                            "\n\nIf you paste this path into Jellyfin, Jellyfin will report:\n'Could not find a part of the path'.\n\nRecommended: Use Internal Storage (/storage/emulated/0/FishbowlMedia/Movies) for full native POSIX compatibility.")
+                            "\n\nIf you paste this path into Jellyfin, Jellyfin will report:\n'Could not find a part of the path'.\n\nRecommended: Use Internal Storage (/storage/emulated/0/PocketfinMedia/Movies) for full native POSIX compatibility.")
                     .setNeutralButton("SWITCH TO INTERNAL", (d, w) -> {
-                        String internalPath = "/storage/emulated/0/FishbowlMedia/Movies";
+                        String internalPath = "/storage/emulated/0/PocketfinMedia/Movies";
                         setActivePath(internalPath, true);
                         doCopy(internalPath);
                         refreshUI();
@@ -806,9 +806,9 @@ public final class JellyfinStorageActivity extends AppCompatActivity {
         if (ver.hasPermissionError || !ver.canRead || !ver.posixAccessible) {
             new AlertDialog.Builder(this)
                     .setTitle("SELinux Permission Warning")
-                    .setMessage("Android security (SELinux / Scoped Storage) blocks native processes like Jellyfin from reading files at this path:\n\n" + normalizedPath + "\n\nIf you add this path to Jellyfin, your library will be EMPTY.\n\nRecommended: Use Internal Storage (/storage/emulated/0/FishbowlMedia/Movies).")
+                    .setMessage("Android security (SELinux / Scoped Storage) blocks native processes like Jellyfin from reading files at this path:\n\n" + normalizedPath + "\n\nIf you add this path to Jellyfin, your library will be EMPTY.\n\nRecommended: Use Internal Storage (/storage/emulated/0/PocketfinMedia/Movies).")
                     .setNeutralButton("SWITCH TO INTERNAL", (d, w) -> {
-                        String internalPath = "/storage/emulated/0/FishbowlMedia/Movies";
+                        String internalPath = "/storage/emulated/0/PocketfinMedia/Movies";
                         setActivePath(internalPath, true);
                         doCopy(internalPath);
                         refreshUI();
@@ -881,7 +881,7 @@ public final class JellyfinStorageActivity extends AppCompatActivity {
         layout.addView(input);
 
         TextView tip = new TextView(this);
-        tip.setText("Tip: Example internal media path:\n/storage/emulated/0/FishbowlMedia/Movies");
+        tip.setText("Tip: Example internal media path:\n/storage/emulated/0/PocketfinMedia/Movies");
         tip.setTextSize(11);
         tip.setTextColor(COLOR_TEXT_MUTED);
         tip.setPadding(0, dp(10), 0, 0);

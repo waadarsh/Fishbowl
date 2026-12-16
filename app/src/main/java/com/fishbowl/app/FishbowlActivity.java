@@ -7149,7 +7149,7 @@ public final class FishbowlActivity extends AppCompatActivity
         } catch (Throwable ignored) {}
         if (dir.isFile()) return dir.length();
         String absPath = dir.getAbsolutePath();
-        if (absPath.startsWith("/storage") || absPath.startsWith("/mnt") || absPath.contains("/FishbowlMedia")) {
+        if (absPath.startsWith("/storage") || absPath.startsWith("/mnt") || absPath.contains("/PocketfinMedia")) {
             return 0;
         }
         File[] files = dir.listFiles();
@@ -7162,7 +7162,7 @@ public final class FishbowlActivity extends AppCompatActivity
                 }
             } catch (Throwable ignored) {}
             String path = f.getAbsolutePath();
-            if (path.startsWith("/storage") || path.startsWith("/mnt") || path.contains("/FishbowlMedia") || f.getName().equals("storage") || f.getName().equals("FishbowlMedia")) {
+            if (path.startsWith("/storage") || path.startsWith("/mnt") || path.contains("/PocketfinMedia") || f.getName().equals("storage") || f.getName().equals("PocketfinMedia")) {
                 continue;
             }
             if (f.isFile()) {

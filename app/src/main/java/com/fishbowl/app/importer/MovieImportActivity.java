@@ -667,7 +667,7 @@ public final class MovieImportActivity extends AppCompatActivity {
                         if (f.length() > 20 * 1024 * 1024L) { // Min 20MB
                             String absPath = f.getAbsolutePath();
                             // NEVER scan inside library folders!
-                            if (absPath.startsWith(fishbowlRoot) || absPath.startsWith(moviesLibPath) || absPath.startsWith(tvLibPath) || absPath.contains("/FishbowlMedia/")) {
+                            if (absPath.startsWith(fishbowlRoot) || absPath.startsWith(moviesLibPath) || absPath.startsWith(tvLibPath) || absPath.contains("/PocketfinMedia/")) {
                                 continue;
                             }
                             Uri uri = Uri.fromFile(f);
@@ -702,9 +702,9 @@ public final class MovieImportActivity extends AppCompatActivity {
                             long date = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)) * 1000L;
 
                             if (name != null && size > 20 * 1024 * 1024L && StorageDriveHelper.isVideoFile(name)) {
-                                // CRITICAL: Skip if dataPath is inside FishbowlMedia / Movies / TV library
+                                // CRITICAL: Skip if dataPath is inside PocketfinMedia / Movies / TV library
                                 if (dataPath != null && !dataPath.isEmpty()) {
-                                    if (dataPath.startsWith(fishbowlRoot) || dataPath.startsWith(moviesLibPath) || dataPath.startsWith(tvLibPath) || dataPath.contains("/FishbowlMedia/")) {
+                                    if (dataPath.startsWith(fishbowlRoot) || dataPath.startsWith(moviesLibPath) || dataPath.startsWith(tvLibPath) || dataPath.contains("/PocketfinMedia/")) {
                                         continue;
                                     }
                                     File checkFile = new File(dataPath);

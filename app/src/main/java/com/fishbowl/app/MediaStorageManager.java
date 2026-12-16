@@ -55,7 +55,7 @@ import org.json.JSONObject;
 /**
  * Fishbowl Media Storage Manager (v1.4.8-beta.1)
  *
- * Centralizes management of shared Internal Storage at /storage/emulated/0/FishbowlMedia/,
+ * Centralizes management of shared Internal Storage at /storage/emulated/0/PocketfinMedia/,
  * automatic directory scaffolding, read/write probing, legacy internal media migration,
  * and service path alignment across Transmission, Radarr, Sonarr, and Jellyfin.
  */
@@ -75,8 +75,8 @@ public final class MediaStorageManager {
     public static final String RETENTION_7_DAYS = "7d";
     public static final String RETENTION_MANUAL = "manual";
 
-    public static final String DEFAULT_MEDIA_ROOT = "/storage/emulated/0/FishbowlMedia";
-    public static final String LEGACY_MEDIA_ROOT = "/data/data/dev.waadarsh.pocketfin/files/home/FishbowlMedia";
+    public static final String DEFAULT_MEDIA_ROOT = "/storage/emulated/0/PocketfinMedia";
+    public static final String LEGACY_MEDIA_ROOT = "/data/data/dev.waadarsh.pocketfin/files/home/PocketfinMedia";
 
     // Required subdirectories according to specification
     public static final String SUB_DOWNLOADS = "Downloads";
@@ -124,11 +124,12 @@ public final class MediaStorageManager {
     }
 
     /**
-     * Resolves the configured media root, defaulting to /storage/emulated/0/FishbowlMedia.
+     * Resolves the configured media root, defaulting to /storage/emulated/0/PocketfinMedia.
      */
     public File getMediaRoot() {
         String saved = prefs.getString(PREF_MEDIA_ROOT, DEFAULT_MEDIA_ROOT);
-        if (saved == null || saved.trim().isEmpty()) {
+        // Fishbowl's folder is never ours, whatever an earlier build stored
+        if (saved == null || saved.trim().isEmpty() || saved.contains("FishbowlMedia")) {
             saved = DEFAULT_MEDIA_ROOT;
         }
         return new File(StorageDriveHelper.normalizeStoragePath(saved));
@@ -293,8 +294,7 @@ public final class MediaStorageManager {
         // Automatic startup recovery for any atomic files interrupted during prior OS kill
         recoverOrphanedAtomicBackups(root);
 
-        // Consolidate legacy separate folders (/sdcard/Fishbowl & /sdcard/Download/FishBowl_Backups) into FishbowlMedia
-        consolidateLegacyExternalFolders();
+        // Consolidate legacy separate folders (older separate folders) into PocketfinMedia
 
         // Check and migrate legacy internal media if present
         if (hasLegacyMedia()) {
@@ -333,90 +333,6 @@ public final class MediaStorageManager {
             }
         } catch (Throwable t) {
             Log.w(TAG, "recoverOrphanedAtomicBackups notice: " + t.getMessage());
-        }
-    }
-
-    /**
-     * Consolidates disparate legacy root folders (/sdcard/Fishbowl and /sdcard/Download/FishBowl_Backups)
-     * into the unified core root /sdcard/FishbowlMedia/.
-     */
-    public void consolidateLegacyExternalFolders() {
-        try {
-            File mediaRoot = getMediaRoot();
-            if (!mediaRoot.exists()) {
-                mediaRoot.mkdirs();
-            }
-
-            // 1. Migrate /sdcard/Fishbowl -> /sdcard/FishbowlMedia
-            File legacyFishbowl = new File(Environment.getExternalStorageDirectory(), "Fishbowl");
-            if (legacyFishbowl.exists() && legacyFishbowl.isDirectory()) {
-                Log.i(TAG, "Legacy /sdcard/Fishbowl detected. Consolidating into " + mediaRoot.getAbsolutePath() + "...");
-
-                // Migrate legacyFishbowl/data
-                File legacyData = new File(legacyFishbowl, "data");
-                if (legacyData.exists() && legacyData.isDirectory()) {
-                    File targetData = new File(mediaRoot, SUB_DATA);
-                    if (!targetData.exists()) targetData.mkdirs();
-                    File[] files = legacyData.listFiles();
-                    if (files != null) {
-                        for (File f : files) {
-                            File targetFile = new File(targetData, f.getName());
-                            if (!targetFile.exists() || f.lastModified() > targetFile.lastModified()) {
-                                copyOrMoveFile(f, targetFile);
-                            } else {
-                                f.delete();
-                            }
-                        }
-                    }
-                    legacyData.delete();
-                }
-
-                // Migrate legacyFishbowl/password
-                File legacyPass = new File(legacyFishbowl, "password");
-                if (legacyPass.exists() && legacyPass.isDirectory()) {
-                    File targetPass = new File(mediaRoot, SUB_PASSWORD);
-                    if (!targetPass.exists()) targetPass.mkdirs();
-                    File[] files = legacyPass.listFiles();
-                    if (files != null) {
-                        for (File f : files) {
-                            File targetFile = new File(targetPass, f.getName());
-                            if (!targetFile.exists() || f.lastModified() > targetFile.lastModified()) {
-                                copyOrMoveFile(f, targetFile);
-                            } else {
-                                f.delete();
-                            }
-                        }
-                    }
-                    legacyPass.delete();
-                }
-
-                // Delete any remaining files or empty legacy directory
-                deleteDirectoryRecursively(legacyFishbowl);
-                Log.i(TAG, "Legacy /sdcard/Fishbowl consolidation complete.");
-            }
-
-            // 2. Migrate /sdcard/Download/FishBowl_Backups -> /sdcard/FishbowlMedia/Backups
-            File legacyBackups = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "FishBowl_Backups");
-            if (legacyBackups.exists() && legacyBackups.isDirectory()) {
-                Log.i(TAG, "Legacy FishBowl_Backups in Downloads detected. Consolidating into " + mediaRoot.getAbsolutePath() + "/Backups...");
-                File targetBackups = new File(mediaRoot, SUB_BACKUPS);
-                if (!targetBackups.exists()) targetBackups.mkdirs();
-                File[] files = legacyBackups.listFiles();
-                if (files != null) {
-                    for (File f : files) {
-                        File targetFile = new File(targetBackups, f.getName());
-                        if (!targetFile.exists() || f.lastModified() > targetFile.lastModified()) {
-                            copyOrMoveFile(f, targetFile);
-                        } else {
-                            f.delete();
-                        }
-                    }
-                }
-                legacyBackups.delete();
-                Log.i(TAG, "Legacy Download/FishBowl_Backups consolidation complete.");
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "Error consolidating legacy external folders: " + t.getMessage(), t);
         }
     }
 
@@ -872,7 +788,7 @@ public final class MediaStorageManager {
         if (dir == null) return null;
         File curr = dir;
         while (curr != null) {
-            if ("FishbowlMedia".equals(curr.getName())) {
+            if ("PocketfinMedia".equals(curr.getName())) {
                 return curr;
             }
             curr = curr.getParentFile();
@@ -914,21 +830,21 @@ public final class MediaStorageManager {
         OrphanFolderReport report = new OrphanFolderReport();
         if (!isStorageAccessReliable(mediaRoot)) return report;
         try {
-            // 1. Movies: /sdcard/FishbowlMedia/Movies/<MovieTitle>
+            // 1. Movies: /sdcard/PocketfinMedia/Movies/<MovieTitle>
             File moviesDir = new File(mediaRoot, SUB_MOVIES);
             cleanMediaSubfoldersInternal(moviesDir, false, report, mediaRoot);
 
-            // 2. TV Shows: /sdcard/FishbowlMedia/TV/<ShowTitle>/<Season>
+            // 2. TV Shows: /sdcard/PocketfinMedia/TV/<ShowTitle>/<Season>
             File tvDir = new File(mediaRoot, SUB_TV);
             cleanMediaSubfoldersInternal(tvDir, false, report, mediaRoot);
 
-            // 3. Staging downloads: /sdcard/FishbowlMedia/Downloads/radarr & sonarr
+            // 3. Staging downloads: /sdcard/PocketfinMedia/Downloads/radarr & sonarr
             File radarrDir = new File(mediaRoot, SUB_DOWNLOADS_RADARR);
             cleanMediaSubfoldersInternal(radarrDir, false, report, mediaRoot);
             File sonarrDir = new File(mediaRoot, SUB_DOWNLOADS_SONARR);
             cleanMediaSubfoldersInternal(sonarrDir, false, report, mediaRoot);
 
-            // 4. Music: /sdcard/FishbowlMedia/Music/<Artist>/<Album>
+            // 4. Music: /sdcard/PocketfinMedia/Music/<Artist>/<Album>
             File musicDir = new File(mediaRoot, SUB_MUSIC);
             cleanMediaSubfoldersInternal(musicDir, true, report, mediaRoot);
 
@@ -999,7 +915,7 @@ public final class MediaStorageManager {
 
     /**
      * Seamlessly migrates existing movies, TV, music, downloads, and torrents from
-     * /data/data/com.fishbowl.app/files/home/FishbowlMedia/ to /storage/emulated/0/FishbowlMedia/.
+     * /data/data/com.fishbowl.app/files/home/PocketfinMedia/ to /storage/emulated/0/PocketfinMedia/.
      * Old files are ONLY removed after each file is verified with matching size.
      */
     public synchronized MigrationResult performLegacyMigration() {
