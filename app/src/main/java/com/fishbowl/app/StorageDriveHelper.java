@@ -400,7 +400,7 @@ public final class StorageDriveHelper {
             } catch (Throwable ignored) {}
         }
 
-        File baseAppDir = new File(cleanRoot, "Android/data/com.fishbowl.app/files");
+        File baseAppDir = new File(cleanRoot, "Android/data/dev.waadarsh.pocketfin/files");
         if (!baseAppDir.exists()) {
             baseAppDir.mkdirs();
         }
@@ -534,7 +534,7 @@ public final class StorageDriveHelper {
             }
 
             // 4. Also scan the guaranteed Android app data folder on external storage
-            File appFiles = new File(root, "Android/data/com.fishbowl.app/files");
+            File appFiles = new File(root, "Android/data/dev.waadarsh.pocketfin/files");
             if (!appFiles.exists()) {
                 try {
                     appFiles.mkdirs();
@@ -545,7 +545,7 @@ public final class StorageDriveHelper {
                 if (subs != null) {
                     for (File s : subs) {
                         if (s.isDirectory() && !s.getName().startsWith(".")) {
-                            String rel = "Android/data/com.fishbowl.app/files/" + s.getName();
+                            String rel = "Android/data/dev.waadarsh.pocketfin/files/" + s.getName();
                             if (!list.contains(rel)) {
                                 list.add(rel);
                             }
@@ -553,8 +553,8 @@ public final class StorageDriveHelper {
                     }
                 }
             }
-            if (!list.contains("Android/data/com.fishbowl.app/files")) {
-                list.add("Android/data/com.fishbowl.app/files");
+            if (!list.contains("Android/data/dev.waadarsh.pocketfin/files")) {
+                list.add("Android/data/dev.waadarsh.pocketfin/files");
             }
         }
 
@@ -634,14 +634,14 @@ public final class StorageDriveHelper {
 
         boolean isAllowedCanonical = canonicalPath.startsWith("/storage/") ||
                                      canonicalPath.startsWith("/sdcard") ||
-                                     canonicalPath.startsWith("/data/data/com.fishbowl.app") ||
-                                     canonicalPath.startsWith("/data/user/0/com.fishbowl.app");
+                                     canonicalPath.startsWith("/data/data/dev.waadarsh.pocketfin") ||
+                                     canonicalPath.startsWith("/data/user/0/dev.waadarsh.pocketfin");
         if (!isAllowedCanonical || canonicalPath.contains("\0") || cleanPath.contains("..")) {
             return new PathVerification(false, false, false, 0, 0, false, false, false, false, false, "Path prefix not allowed");
         }
 
         boolean isUsb = cleanPath.startsWith("/storage/") && !cleanPath.startsWith("/storage/emulated/");
-        boolean isAppSpecific = canonicalPath.contains("/Android/data/com.fishbowl.app/");
+        boolean isAppSpecific = canonicalPath.contains("/Android/data/dev.waadarsh.pocketfin/");
 
         // 1. Direct POSIX check
         boolean posixExists = false;

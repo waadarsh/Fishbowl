@@ -11,7 +11,7 @@ since both are GPL v3.
 
 | Step | Feature | Size |
 |---|---|---|
-| 0 | Make the app ours | small |
+| 0 | Make the app ours (done, data move left) | small |
 | 1 | Stay alive: start on boot, restart after a kill | medium |
 | 2 | Battery optimisation prompt | small |
 | 3 | Charging and heat rules | medium |
@@ -23,20 +23,17 @@ Steps 1 and 2 can ship together.
 
 ## 0. Make the app ours
 
-**Now:** the in-app updater reads releases from the upstream repository (`UpdateManager.java`), so it
-can offer to replace this build with the official one. Bug reports open an upstream issue
-(`diagnostics/BugReportHelper.kt`), and the project link points upstream (`FishbowlActivity.java`).
-Debug builds are signed with `app/testkey_untrusted.jks`, which is public.
+**Done:** the app is called Pocketfin (`dev.waadarsh.pocketfin`), the updater and bug reports point at
+this fork, and release builds are signed with a private key kept outside git. Java class names, the
+media folder `FishbowlMedia` and the backup format keep their old names.
 
-**Approach:** point the updater, bug reports and links at this fork. Sign release builds with a
-private key kept outside the repository (`app/build.gradle` already reads
-`FISHBOWL_RELEASE_KEYSTORE_PATH`).
-
-**Files:** `UpdateManager.java`, `diagnostics/BugReportHelper.kt`, `FishbowlActivity.java`,
-`app/build.gradle`, tests for the updater.
-
-**Risks:** a new signing key cannot install over the current app. It needs a backup, an uninstall,
-a fresh install and a restore.
+**Left:**
+- Move data from Fishbowl with its backup and restore. Saved paths contain the old package ID, so
+  check libraries and settings after restoring.
+- Only one of the two servers can use port 8096 at a time.
+- `assets/fpcalc` (audio fingerprints for Lidarr) has the old ID built in and needs rebuilding.
+- Publish a release before the in-app updater can find anything, and give the release workflow the
+  key as secrets.
 
 ## 1. Stay alive
 

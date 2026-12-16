@@ -50,3 +50,6 @@ Thumbs.db
 
 # Showcase website
 website/
+
+# Private release signing key
+/keys/

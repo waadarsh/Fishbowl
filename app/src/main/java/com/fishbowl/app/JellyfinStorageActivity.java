@@ -612,7 +612,7 @@ public final class JellyfinStorageActivity extends AppCompatActivity {
                         displayLabel = "All Media";
                     } else if (folder.startsWith("FishbowlMedia/")) {
                         displayLabel = folder.substring("FishbowlMedia/".length());
-                    } else if (folder.contains("com.fishbowl.app/files")) {
+                    } else if (folder.contains("dev.waadarsh.pocketfin/files")) {
                         displayLabel = "App Data";
                     } else {
                         displayLabel = folder;
@@ -909,8 +909,8 @@ public final class JellyfinStorageActivity extends AppCompatActivity {
                 }
                 boolean isAllowedCanonical = canonicalPath.startsWith("/storage/") ||
                         canonicalPath.startsWith("/sdcard") ||
-                        canonicalPath.startsWith("/data/data/com.fishbowl.app") ||
-                        canonicalPath.startsWith("/data/user/0/com.fishbowl.app");
+                        canonicalPath.startsWith("/data/data/dev.waadarsh.pocketfin") ||
+                        canonicalPath.startsWith("/data/user/0/dev.waadarsh.pocketfin");
                 if (!isAllowedCanonical || canonicalPath.contains("\0") || path.contains("..")) {
                     Toast.makeText(this, "Invalid storage path. Must be an absolute path under /storage/ without '..'", Toast.LENGTH_SHORT).show();
                     return;

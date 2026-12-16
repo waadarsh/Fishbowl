@@ -25,7 +25,7 @@ public class UpdateManagerSecurityTest {
         testRoot = new File(System.getProperty("java.io.tmpdir"), "fishbowl_update_test_" + System.currentTimeMillis());
         testRoot.mkdirs();
 
-        mockApk = new File(testRoot, "Fishbowl-v1.4.8-beta.2.apk");
+        mockApk = new File(testRoot, "Pocketfin-v1.4.8-beta.2.apk");
         writeFile(mockApk, "PK\u0003\u0004MockValidApkBinaryPayloadForFishbowlUpdateVerification");
     }
 
@@ -113,21 +113,21 @@ public class UpdateManagerSecurityTest {
      */
     @Test
     public void test12d_AssetFilteringBlocksNonFishbowlBinaries() {
-        String officialArm64Apk = "Fishbowl-v1.4.8-beta.2-arm64-v8a.apk";
-        String officialUniversalApk = "Fishbowl-v1.4.8-beta.2-universal.apk";
+        String officialArm64Apk = "Pocketfin-v1.4.8-beta.2-arm64-v8a.apk";
+        String officialUniversalApk = "Pocketfin-v1.4.8-beta.2-universal.apk";
         String arbitraryApk = "MaliciousPayload.apk";
         String scriptFile = "setup.sh";
-        String checksumFile = "Fishbowl-v1.4.8-beta.2-arm64-v8a.apk.sha256";
+        String checksumFile = "Pocketfin-v1.4.8-beta.2-arm64-v8a.apk.sha256";
 
         Assert.assertTrue("Official arm64 release APK is accepted",
-                officialArm64Apk.startsWith("Fishbowl") && officialArm64Apk.endsWith(".apk"));
+                officialArm64Apk.startsWith("Pocketfin") && officialArm64Apk.endsWith(".apk"));
         Assert.assertTrue("Official universal release APK is accepted",
-                officialUniversalApk.startsWith("Fishbowl") && officialUniversalApk.endsWith(".apk"));
+                officialUniversalApk.startsWith("Pocketfin") && officialUniversalApk.endsWith(".apk"));
 
         Assert.assertFalse("Arbitrary non-Fishbowl APK is rejected",
-                arbitraryApk.startsWith("Fishbowl") && arbitraryApk.endsWith(".apk"));
+                arbitraryApk.startsWith("Pocketfin") && arbitraryApk.endsWith(".apk"));
         Assert.assertFalse("Shell script is rejected",
-                scriptFile.startsWith("Fishbowl") && scriptFile.endsWith(".apk"));
+                scriptFile.startsWith("Pocketfin") && scriptFile.endsWith(".apk"));
         Assert.assertFalse("Checksum file is not treated as APK",
                 checksumFile.endsWith(".apk"));
     }

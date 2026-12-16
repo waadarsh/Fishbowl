@@ -2539,7 +2539,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 org.json.JSONObject root = new org.json.JSONObject();
                 org.json.JSONObject main = new org.json.JSONObject();
                 main.put("apiKey", java.util.UUID.randomUUID().toString().replace("-", ""));
-                main.put("applicationTitle", "Fishbowl Requests");
+                main.put("applicationTitle", "Pocketfin Requests");
                 main.put("applicationUrl", "http://127.0.0.1:5055");
                 main.put("trustProxy", false);
                 main.put("csrfProtection", true);
@@ -2556,7 +2556,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                 org.json.JSONObject root = new org.json.JSONObject();
                 org.json.JSONObject main = new org.json.JSONObject();
                 main.put("apiKey", java.util.UUID.randomUUID().toString().replace("-", ""));
-                main.put("applicationTitle", "Fishbowl Requests");
+                main.put("applicationTitle", "Pocketfin Requests");
                 main.put("applicationUrl", "http://127.0.0.1:5055");
                 main.put("trustProxy", false);
                 main.put("csrfProtection", true);
@@ -2589,7 +2589,7 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
             if (!main.has("apiKey") || main.optString("apiKey", "").trim().isEmpty()) {
                 main.put("apiKey", java.util.UUID.randomUUID().toString().replace("-", ""));
             }
-            main.put("applicationTitle", "Fishbowl Requests");
+            main.put("applicationTitle", "Pocketfin Requests");
             main.put("applicationUrl", "http://127.0.0.1:5055");
             main.put("trustProxy", false);
             main.put("csrfProtection", true);
@@ -3052,9 +3052,9 @@ public class MediaServiceManager implements ServiceLifecycleContract, ServiceReg
                     if (line.contains("\"incomplete-dir-enabled\": true")) {
                         line = line.replace("\"incomplete-dir-enabled\": true", "\"incomplete-dir-enabled\": false");
                     }
-                    if (line.contains("/com.fishbowl.app/files/home/FishbowlMedia/Downloads") || line.contains("/com.fishbowl.app/Downloads")) {
-                        line = line.replace("/com.fishbowl.app/files/home/FishbowlMedia/Downloads", torrentsDir)
-                                   .replace("/com.fishbowl.app/Downloads", torrentsDir);
+                    if (line.contains("/dev.waadarsh.pocketfin/files/home/FishbowlMedia/Downloads") || line.contains("/dev.waadarsh.pocketfin/Downloads")) {
+                        line = line.replace("/dev.waadarsh.pocketfin/files/home/FishbowlMedia/Downloads", torrentsDir)
+                                   .replace("/dev.waadarsh.pocketfin/Downloads", torrentsDir);
                     }
                     sb.append(line).append("\n");
                 }

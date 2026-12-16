@@ -31,8 +31,8 @@ import java.nio.charset.StandardCharsets
  */
 object BugReportHelper {
 
-    const val GITHUB_REPO_URL = "https://github.com/Suz41/Fishbowl"
-    const val GITHUB_NEW_ISSUE_URL = "https://github.com/Suz41/Fishbowl/issues/new"
+    const val GITHUB_REPO_URL = "https://github.com/waadarsh/Pocketfin"
+    const val GITHUB_NEW_ISSUE_URL = "https://github.com/waadarsh/Pocketfin/issues/new"
     const val MAX_SAFE_URL_LENGTH = 1800
 
     data class DeviceInfo(
@@ -97,7 +97,7 @@ object BugReportHelper {
             append("- Model: ").append(info.model).append("\n")
             append("- Android Version: ").append(info.androidVersion).append("\n")
             append("- API Level: ").append(info.apiLevel).append("\n")
-            append("- Fishbowl Version: ").append(info.versionName).append("\n")
+            append("- Pocketfin Version: ").append(info.versionName).append("\n")
             append("- Version Code: ").append(info.versionCode).append("\n")
             append("- Architecture: ").append(info.architecture)
         }
@@ -441,7 +441,7 @@ object BugReportHelper {
         root.addView(titleTv)
 
         val msgTv = TextView(activity).apply {
-            text = "No compatible web browser was detected on this device. The complete formatted bug report with device diagnostics has been copied to your clipboard.\n\nYou can manually paste it on GitHub:\nhttps://github.com/Suz41/Fishbowl/issues"
+            text = "No compatible web browser was detected on this device. The complete formatted bug report with device diagnostics has been copied to your clipboard.\n\nYou can manually paste it on GitHub:\nhttps://github.com/waadarsh/Pocketfin/issues"
             textSize = 11f
             setTextColor(Color.parseColor("#D4D4D8"))
             setPadding(0, dp(8), 0, dp(12))

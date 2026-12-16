@@ -76,7 +76,7 @@ public final class MediaStorageManager {
     public static final String RETENTION_MANUAL = "manual";
 
     public static final String DEFAULT_MEDIA_ROOT = "/storage/emulated/0/FishbowlMedia";
-    public static final String LEGACY_MEDIA_ROOT = "/data/data/com.fishbowl.app/files/home/FishbowlMedia";
+    public static final String LEGACY_MEDIA_ROOT = "/data/data/dev.waadarsh.pocketfin/files/home/FishbowlMedia";
 
     // Required subdirectories according to specification
     public static final String SUB_DOWNLOADS = "Downloads";

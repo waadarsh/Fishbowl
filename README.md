@@ -1,16 +1,20 @@
-> **This is an independent fork.** It is developed separately from
-> [Suz41/Fishbowl](https://github.com/Suz41/Fishbowl), which is the original project and deserves the
-> credit for it. This fork is not an official release, and its problems should not be reported there.
-> It is licensed under the [GNU GPL v3.0](LICENSE), like the original. Changes made here since
-> December 2026: stability and security fixes, and optional transcoding on the phone's video chip.
-> Plans are in [docs/FEATURE_PLAN.md](docs/FEATURE_PLAN.md). The badges and links below still refer
-> to the original project.
+> **Pocketfin is an independent fork** of [Suz41/Fishbowl](https://github.com/Suz41/Fishbowl), the
+> original project, which deserves the credit for it. Pocketfin is not an official Fishbowl release,
+> and its problems should not be reported there. It is licensed under the [GNU GPL v3.0](LICENSE),
+> like the original. Changes made here since December 2026: stability and security fixes, optional
+> transcoding on the phone's video chip, and its own name, package ID and signing key.
+> Plans are in [docs/FEATURE_PLAN.md](docs/FEATURE_PLAN.md). Most text and badges below still refer to
+> the original project.
+
+Release builds need your own signing key, given through `FISHBOWL_RELEASE_KEYSTORE_PATH`,
+`FISHBOWL_RELEASE_KEY_ALIAS`, `FISHBOWL_RELEASE_STORE_PASSWORD` and `FISHBOWL_RELEASE_KEY_PASSWORD`.
+Keep the key outside git.
 
 <p align="center">
   <img src="art/fishbowl_logo.svg" width="120" height="120" alt="Fishbowl Logo" />
 </p>
 
-<h1 align="center">Fishbowl</h1>
+<h1 align="center">Pocketfin</h1>
 
 <p align="center">
   <b>Standalone Jellyfin Server 12.4.0 Host & Companion Automation Suite for Android ARM64</b><br>

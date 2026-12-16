@@ -236,13 +236,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.validate.outputs.tag }}
-          name: "Fishbowl ${{ needs.validate.outputs.tag }}"
+          name: "Pocketfin ${{ needs.validate.outputs.tag }}"
           target_commitish: ${{ needs.validate.outputs.commit_sha }}
           prerelease: ${{ needs.validate.outputs.is_prerelease == 'true' }}
           draft: false
           generate_release_notes: true
           body: |
-            ### Fishbowl Release ${{ needs.validate.outputs.tag }}
+            ### Pocketfin Release ${{ needs.validate.outputs.tag }}
             
             - **Version Name:** `${{ needs.validate.outputs.version_name }}`
             - **Version Code:** `${{ needs.validate.outputs.version_code }}`

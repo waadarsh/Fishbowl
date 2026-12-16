@@ -12,8 +12,8 @@ const net = require('net');
 process.env.OPENSSL_CONF = '/dev/null';
 if (!process.env.SSL_CERT_FILE) {
     const certCandidates = [
-        '/data/data/com.fishbowl.app/files/usr/etc/tls/cert.pem',
-        '/data/user/0/com.fishbowl.app/files/usr/etc/tls/cert.pem'
+        '/data/data/dev.waadarsh.pocketfin/files/usr/etc/tls/cert.pem',
+        '/data/user/0/dev.waadarsh.pocketfin/files/usr/etc/tls/cert.pem'
     ];
     for (const cp of certCandidates) {
         if (fs.existsSync(cp)) { process.env.SSL_CERT_FILE = cp; break; }
@@ -21,7 +21,7 @@ if (!process.env.SSL_CERT_FILE) {
 }
 
 const PORT = parseInt(process.env.PORT || '5055', 10);
-const HOME_DIR = process.env.HOME || '/data/data/com.fishbowl.app/files/home';
+const HOME_DIR = process.env.HOME || '/data/data/dev.waadarsh.pocketfin/files/home';
 const CONFIG_DIR = process.env.CONFIG_DIRECTORY || path.join(HOME_DIR, '.config/seerr');
 
 if (!fs.existsSync(CONFIG_DIR)) {
@@ -36,8 +36,8 @@ function readXmlApiKey(serviceName) {
     const candidates = [
         path.join(HOME_DIR, '.config', serviceName, 'config.xml'),
         path.join(HOME_DIR, 'files/home/.config', serviceName, 'config.xml'),
-        `/data/data/com.fishbowl.app/files/home/.config/${serviceName}/config.xml`,
-        `/data/user/0/com.fishbowl.app/files/home/.config/${serviceName}/config.xml`
+        `/data/data/dev.waadarsh.pocketfin/files/home/.config/${serviceName}/config.xml`,
+        `/data/user/0/dev.waadarsh.pocketfin/files/home/.config/${serviceName}/config.xml`
     ];
     for (const configPath of candidates) {
         try {

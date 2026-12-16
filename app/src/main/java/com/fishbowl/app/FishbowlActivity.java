@@ -695,7 +695,7 @@ public final class FishbowlActivity extends AppCompatActivity
                 renderActiveTab();
                 return;
             }
-            Toast.makeText(this, "Setup in progress. Please keep Fishbowl open.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Setup in progress. Please keep Pocketfin open.", Toast.LENGTH_SHORT).show();
             moveTaskToBack(true);
             return;
         }
@@ -877,7 +877,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
         // App Branding Name: FISHBOWL (Uppercase, tracking-widest)
         TextView title = new TextView(this);
-        title.setText("FISHBOWL");
+        title.setText("POCKETFIN");
         title.setTextSize(14f);
         title.setLetterSpacing(0.14f);
         title.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
@@ -1091,7 +1091,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
         // Setup Title
         TextView title = new TextView(this);
-        title.setText("FishBowl System Setup");
+        title.setText("Pocketfin System Setup");
         title.setTextSize(20);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         title.setTextColor(getPrimaryTextColor());
@@ -1152,7 +1152,7 @@ public final class FishbowlActivity extends AppCompatActivity
         row1.setTag("setup_step_1");
         progressCard.addView(row1);
 
-        TextView row2 = createSetupCheckItem("2. Extracting FishBowl & Jellyfin Core 12.4.0 ARM64 runtime");
+        TextView row2 = createSetupCheckItem("2. Extracting Pocketfin & Jellyfin Core 12.4.0 ARM64 runtime");
         row2.setTag("setup_step_2");
         progressCard.addView(row2);
 
@@ -1258,7 +1258,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
         // Advisory Note
         TextView note = new TextView(this);
-        note.setText("Please keep FishBowl open while runtime extraction completes.\nThis setup process only runs once.");
+        note.setText("Please keep Pocketfin open while runtime extraction completes.\nThis setup process only runs once.");
         note.setTextSize(11.5f);
         note.setTextColor(getSecondaryTextColor());
         note.setGravity(Gravity.CENTER);
@@ -1266,7 +1266,7 @@ public final class FishbowlActivity extends AppCompatActivity
         container.addView(note);
 
         // Continue to FishBowl button (Shown when setup is completed or previewed)
-        setupDismissBtn = createPixelButton("CONTINUE TO FISHBOWL", getAccentColor(), Color.WHITE);
+        setupDismissBtn = createPixelButton("CONTINUE TO POCKETFIN", getAccentColor(), Color.WHITE);
         setupDismissBtn.setFocusable(true);
         setupDismissBtn.setFocusableInTouchMode(true);
         setupDismissBtn.setOnClickListener(v -> {
@@ -1568,7 +1568,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
             // Update stage rows
             updateSetupStageItem("setup_step_1", "1. Recombining split package archives (asset chunks)", pct >= 35 || initialized, pct > 0 && pct < 35);
-            updateSetupStageItem("setup_step_2", "2. Extracting FishBowl & Jellyfin Core 12.4.0 ARM64 runtime", pct >= 65 || initialized, pct >= 35 && pct < 65);
+            updateSetupStageItem("setup_step_2", "2. Extracting Pocketfin & Jellyfin Core 12.4.0 ARM64 runtime", pct >= 65 || initialized, pct >= 35 && pct < 65);
             updateSetupStageItem("setup_step_3", "3. Unpacking Microsoft .NET 10 & FFmpeg 7.1.4 transcoder", pct >= 88 || initialized, pct >= 65 && pct < 88);
             updateSetupStageItem("setup_step_4", "4. Configuring POSIX permissions & system libraries", pct >= 95 || initialized, pct >= 88 && pct < 95);
             updateSetupStageItem("setup_step_5", "5. Verifying server binaries & service readiness", initialized || pct == 100, pct >= 95 && !initialized);
@@ -2469,7 +2469,7 @@ public final class FishbowlActivity extends AppCompatActivity
         card.setLayoutParams(params);
 
         startupProgressHeader = new TextView(this);
-        startupProgressHeader.setText("Starting FishBowl Server");
+        startupProgressHeader.setText("Starting Pocketfin Server");
         startupProgressHeader.setTextSize(13);
         startupProgressHeader.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         startupProgressHeader.setTextColor(getPrimaryTextColor());
@@ -2483,7 +2483,7 @@ public final class FishbowlActivity extends AppCompatActivity
         card.addView(startupProgressBar, progressParams);
 
         txtStage1 = createStageText("1. Starting runtime environment");
-        txtStage2 = createStageText("2. Launching FishBowl core server process");
+        txtStage2 = createStageText("2. Launching Pocketfin core server process");
         txtStage3 = createStageText("3. Waiting for server (binding port 8096)");
         txtStage4 = createStageText("4. Checking readiness & migrating database");
         txtStage5 = createStageText("5. Ready");
@@ -2670,11 +2670,11 @@ public final class FishbowlActivity extends AppCompatActivity
         tile.setOnClickListener(v -> {
             if ("jellyfin".equalsIgnoreCase(id)) {
                 if (controller != null && controller.getState() == JellyfinController.State.RUNNING) {
-                    Toast.makeText(this, "Stopping FishBowl Server...", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Stopping Pocketfin Server...", Toast.LENGTH_SHORT).show();
                     controller.stop();
                     triggerServerAction(JellyfinServerService.ACTION_STOP);
                 } else {
-                    Toast.makeText(this, "Starting FishBowl Server...", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Starting Pocketfin Server...", Toast.LENGTH_SHORT).show();
                     triggerServerAction(JellyfinServerService.ACTION_START);
                 }
             } else {
@@ -3054,7 +3054,7 @@ public final class FishbowlActivity extends AppCompatActivity
             if (!content.isEmpty()) {
                 ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
                 if (cm != null) {
-                    cm.setPrimaryClip(ClipData.newPlainText("Fishbowl Console Logs", content));
+                    cm.setPrimaryClip(ClipData.newPlainText("Pocketfin Console Logs", content));
                     Toast.makeText(this, "Logs copied (" + selectedLogService + ")", Toast.LENGTH_SHORT).show();
                 }
             }
@@ -4433,7 +4433,7 @@ public final class FishbowlActivity extends AppCompatActivity
             disabledCard.addView(dTitle);
 
             TextView dSub = new TextView(this);
-            dSub.setText("Fishbowl is currently operating in standalone Jellyfin mode to conserve storage and RAM. Companion services are paused.");
+            dSub.setText("Pocketfin is currently operating in standalone Jellyfin mode to conserve storage and RAM. Companion services are paused.");
             dSub.setTextSize(10.5f);
             dSub.setTextColor(Color.parseColor("#A1A1AA"));
             dSub.setPadding(0, dp(4), 0, dp(12));
@@ -5408,7 +5408,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
         if ("jellyfin".equalsIgnoreCase(svc.getId())) {
             if (controller == null || controller.getState() != JellyfinController.State.RUNNING) {
-                Toast.makeText(this, "Starting FishBowl...", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "Starting Pocketfin...", Toast.LENGTH_SHORT).show();
                 triggerServerAction(JellyfinServerService.ACTION_START);
                 refreshServicesTabUI();
                 refreshHomeServicesBadge();
@@ -5655,8 +5655,8 @@ public final class FishbowlActivity extends AppCompatActivity
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
             shareIntent.setType("text/plain");
             shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
-            shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Fishbowl Diagnostic Report - " + (serviceName != null ? serviceName : "System"));
-            shareIntent.putExtra(Intent.EXTRA_TEXT, "Fishbowl Media Stack diagnostic report attached.");
+            shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Pocketfin Diagnostic Report - " + (serviceName != null ? serviceName : "System"));
+            shareIntent.putExtra(Intent.EXTRA_TEXT, "Pocketfin Media Stack diagnostic report attached.");
             shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(shareIntent, "Save or Share Diagnostic Report"));
         } catch (Throwable t) {
@@ -5668,7 +5668,7 @@ public final class FishbowlActivity extends AppCompatActivity
     public String generateDiagnosticReport(ManagedService targetSvc) {
         StringBuilder sb = new StringBuilder();
         sb.append("======================================================================\n");
-        sb.append("FISHBOWL MEDIA STACK - DIAGNOSTIC SYSTEM & ERROR REPORT\n");
+        sb.append("POCKETFIN MEDIA STACK - DIAGNOSTIC SYSTEM & ERROR REPORT\n");
         sb.append("Generated: ").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new java.util.Date())).append("\n");
         if (targetSvc != null) {
             sb.append("Target Service: ").append(targetSvc.getDisplayName()).append(" (v").append(targetSvc.getManifest().getVersion()).append(")\n");
@@ -6634,8 +6634,8 @@ public final class FishbowlActivity extends AppCompatActivity
                             if (cleanPath.startsWith("./")) cleanPath = cleanPath.substring(2);
                             if (cleanPath.startsWith("data/data/com.termux/files/usr/")) {
                                 cleanPath = cleanPath.substring("data/data/com.termux/files/usr/".length());
-                            } else if (cleanPath.startsWith("data/data/com.fishbowl.app/files/usr/")) {
-                                cleanPath = cleanPath.substring("data/data/com.fishbowl.app/files/usr/".length());
+                            } else if (cleanPath.startsWith("data/data/dev.waadarsh.pocketfin/files/usr/")) {
+                                cleanPath = cleanPath.substring("data/data/dev.waadarsh.pocketfin/files/usr/".length());
                             } else if (cleanPath.startsWith("usr/")) {
                                 cleanPath = cleanPath.substring(4);
                             }
@@ -6659,10 +6659,10 @@ public final class FishbowlActivity extends AppCompatActivity
                                                 linkTarget = new File(prefixDir, linkTarget.substring("/data/data/com.termux/files/usr/".length())).getAbsolutePath();
                                             } else if (linkTarget.startsWith("data/data/com.termux/files/usr/")) {
                                                 linkTarget = new File(prefixDir, linkTarget.substring("data/data/com.termux/files/usr/".length())).getAbsolutePath();
-                                            } else if (linkTarget.startsWith("/data/data/com.fishbowl.app/files/usr/")) {
-                                                linkTarget = new File(prefixDir, linkTarget.substring("/data/data/com.fishbowl.app/files/usr/".length())).getAbsolutePath();
-                                            } else if (linkTarget.startsWith("data/data/com.fishbowl.app/files/usr/")) {
-                                                linkTarget = new File(prefixDir, linkTarget.substring("data/data/com.fishbowl.app/files/usr/".length())).getAbsolutePath();
+                                            } else if (linkTarget.startsWith("/data/data/dev.waadarsh.pocketfin/files/usr/")) {
+                                                linkTarget = new File(prefixDir, linkTarget.substring("/data/data/dev.waadarsh.pocketfin/files/usr/".length())).getAbsolutePath();
+                                            } else if (linkTarget.startsWith("data/data/dev.waadarsh.pocketfin/files/usr/")) {
+                                                linkTarget = new File(prefixDir, linkTarget.substring("data/data/dev.waadarsh.pocketfin/files/usr/".length())).getAbsolutePath();
                                             } else if (linkTarget.startsWith("/usr/")) {
                                                 linkTarget = new File(prefixDir, linkTarget.substring("/usr/".length())).getAbsolutePath();
                                             }
@@ -8249,7 +8249,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
     private void exportSanitizedDiagnostics() {
         StringBuilder sb = new StringBuilder();
-        sb.append("=== Fishbowl System Diagnostics ===\n");
+        sb.append("=== Pocketfin System Diagnostics ===\n");
         sb.append("App Version: ").append("1.4.8-beta.1 (101412)\n");
         sb.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
         sb.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
@@ -8430,9 +8430,9 @@ public final class FishbowlActivity extends AppCompatActivity
         btnGithub.setTextSize(10f);
         btnGithub.setOnClickListener(v -> {
             try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Suz41/Fishbowl")));
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/waadarsh/Pocketfin")));
             } catch (Throwable t) {
-                Toast.makeText(this, "Could not open browser: https://github.com/Suz41/Fishbowl", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Could not open browser: https://github.com/waadarsh/Pocketfin", Toast.LENGTH_LONG).show();
             }
         });
         communityRow.addView(btnGithub, new LinearLayout.LayoutParams(0, dp(38), 1.0f));
@@ -8531,12 +8531,12 @@ public final class FishbowlActivity extends AppCompatActivity
         LinearLayout section = new LinearLayout(this);
         section.setOrientation(LinearLayout.VERTICAL);
 
-        section.addView(createSettingsSectionHeader("FISHBOWL STORAGE"));
+        section.addView(createSettingsSectionHeader("POCKETFIN STORAGE"));
 
         LinearLayout card = createSettingsSectionCard();
 
         storageHeaderTitle = new TextView(this);
-        storageHeaderTitle.setText("Fishbowl Storage");
+        storageHeaderTitle.setText("Pocketfin Storage");
         storageHeaderTitle.setTextSize(20f);
         storageHeaderTitle.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         storageHeaderTitle.setTextColor(Color.parseColor("#F4F4F5"));
@@ -9265,7 +9265,7 @@ public final class FishbowlActivity extends AppCompatActivity
         asAppTextCol.addView(asAppTitle);
 
         TextView asAppSub = new TextView(this);
-        asAppSub.setText("Automatically start Jellyfin server when opening Fishbowl (Jellyfin only)");
+        asAppSub.setText("Automatically start Jellyfin server when opening Pocketfin (Jellyfin only)");
         asAppSub.setTextSize(11f);
         asAppSub.setTextColor(Color.parseColor("#71717A"));
         asAppSub.setPadding(0, dp(2), 0, 0);
@@ -9302,7 +9302,7 @@ public final class FishbowlActivity extends AppCompatActivity
         asCompTextCol.addView(asCompTitle);
 
         TextView asCompSub = new TextView(this);
-        asCompSub.setText("Automatically launch companion services (Radarr, Sonarr, etc.) when Fishbowl starts. Disabled by default to prevent port conflicts.");
+        asCompSub.setText("Automatically launch companion services (Radarr, Sonarr, etc.) when Pocketfin starts. Disabled by default to prevent port conflicts.");
         asCompSub.setTextSize(11f);
         asCompSub.setTextColor(Color.parseColor("#71717A"));
         asCompSub.setPadding(0, dp(2), 0, 0);
@@ -9382,11 +9382,11 @@ public final class FishbowlActivity extends AppCompatActivity
         btnAddTile.setOnClickListener(v -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 FishbowlQuickSettingsTileService.requestAddTile(this,
-                    () -> Toast.makeText(this, "Fishbowl Quick Settings tile added!", Toast.LENGTH_SHORT).show(),
+                    () -> Toast.makeText(this, "Pocketfin Quick Settings tile added!", Toast.LENGTH_SHORT).show(),
                     () -> Toast.makeText(this, "Quick Settings tile request cancelled or already present.", Toast.LENGTH_SHORT).show()
                 );
             } else {
-                Toast.makeText(this, "To add the Fishbowl tile: swipe down twice from the top of your screen, tap Edit (pencil icon), and drag the Fishbowl tile into active tiles.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "To add the Pocketfin tile: swipe down twice from the top of your screen, tap Edit (pencil icon), and drag the Pocketfin tile into active tiles.", Toast.LENGTH_LONG).show();
             }
         });
         qsRow.addView(btnAddTile, new LinearLayout.LayoutParams(-2, dp(32)));
@@ -9984,7 +9984,7 @@ public final class FishbowlActivity extends AppCompatActivity
         content.setOrientation(LinearLayout.VERTICAL);
 
         TextView descTv = new TextView(this);
-        descTv.setText("Create a portable compressed backup of your FishBowl settings, credentials, and service configurations, or restore from an existing backup archive.");
+        descTv.setText("Create a portable compressed backup of your Pocketfin settings, credentials, and service configurations, or restore from an existing backup archive.");
         descTv.setTextSize(12f);
         descTv.setTextColor(Color.parseColor("#A1A1AA"));
         descTv.setLineSpacing(dp(3), 1.15f);
@@ -10173,7 +10173,7 @@ public final class FishbowlActivity extends AppCompatActivity
         box.addView(title);
 
         TextView info = new TextView(this);
-        info.setText("FishBowl configuration archive created successfully:\n\n"
+        info.setText("Pocketfin configuration archive created successfully:\n\n"
                 + "File: " + backupFile.getName() + "\n"
                 + "Size: " + MediaStorageManager.formatBytes(sizeBytes) + "\n"
                 + "Items: " + itemsCount + " files\n"
@@ -10340,7 +10340,7 @@ public final class FishbowlActivity extends AppCompatActivity
             Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
             intent.setType("*/*");
             intent.addCategory(Intent.CATEGORY_OPENABLE);
-            restoreFilePickerLauncher.launch(Intent.createChooser(intent, "Select FishBowl Backup (.zip)"));
+            restoreFilePickerLauncher.launch(Intent.createChooser(intent, "Select Pocketfin Backup (.zip)"));
         } catch (Throwable t) {
             Toast.makeText(this, "Cannot open file picker: " + t.getMessage(), Toast.LENGTH_SHORT).show();
         }
@@ -10422,7 +10422,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
         TextView msg = new TextView(this);
         msg.setText("Restoring from:\n" + sourceName + "\n\n"
-                + "This will overwrite your current FishBowl preferences, API keys, and media service configurations with the backup archive.\n\n"
+                + "This will overwrite your current Pocketfin preferences, API keys, and media service configurations with the backup archive.\n\n"
                 + "Are you sure you want to proceed?");
         msg.setTextSize(11.5f);
         msg.setTextColor(Color.parseColor("#D4D4D8"));
@@ -10751,7 +10751,7 @@ public final class FishbowlActivity extends AppCompatActivity
         content.setOrientation(LinearLayout.VERTICAL);
 
         TextView descTv = new TextView(this);
-        descTv.setText("Fishbowl is an all-in-one local media streaming server for Android, bundling Jellyfin Server, .NET runtime, and native hardware transcoding with zero trackers.");
+        descTv.setText("Pocketfin is an all-in-one local media streaming server for Android, bundling Jellyfin Server, .NET runtime, and native hardware transcoding with zero trackers.");
         descTv.setTextSize(12f);
         descTv.setTextColor(Color.parseColor("#A1A1AA"));
         descTv.setLineSpacing(dp(3), 1.15f);
@@ -10868,7 +10868,7 @@ public final class FishbowlActivity extends AppCompatActivity
         content.addView(licActionRow);
 
         return buildCollapsibleCard(
-                "About Fishbowl",
+                "About Pocketfin",
                 "v" + com.termux.BuildConfig.VERSION_NAME + " • Architecture, Specs & Licenses",
                 content,
                 false
@@ -10881,7 +10881,7 @@ public final class FishbowlActivity extends AppCompatActivity
         tv.setTypeface(Typeface.MONOSPACE);
         tv.setTextColor(Color.parseColor("#D4D4D8"));
         tv.setLineSpacing(dp(2), 1.15f);
-        String licText = "FISHBOWL OPEN SOURCE LICENSES & NOTICES\n\n"
+        String licText = "POCKETFIN OPEN SOURCE LICENSES & NOTICES\n\n"
                 + "1. Fishbowl (GPL-3.0)\n"
                 + "Copyright (c) 2026 Fishbowl Contributors\n"
                 + "Licensed under the GNU General Public License v3.0.\n\n"
@@ -10911,9 +10911,9 @@ public final class FishbowlActivity extends AppCompatActivity
                 + "Copyright (c) FlareSolverr Contributors\n"
                 + "Licensed under the MIT License.\n\n"
                 + "12. Legal & Anti-Piracy Policy\n"
-                + "Fishbowl is a personal homelab management utility and does not host, index, or distribute copyrighted media. End users are solely responsible for ensuring compliance with all applicable copyright and intellectual property laws.\n\n"
+                + "Pocketfin is a personal homelab management utility and does not host, index, or distribute copyrighted media. End users are solely responsible for ensuring compliance with all applicable copyright and intellectual property laws.\n\n"
                 + "13. AI-Assisted Development Disclosure\n"
-                + "Fishbowl is developed and maintained with the assistance of artificial intelligence systems (Google DeepMind Antigravity and Gemini CLI) and empirically verified on physical hardware.\n";
+                + "Pocketfin is developed and maintained with the assistance of artificial intelligence systems (Google DeepMind Antigravity and Gemini CLI) and empirically verified on physical hardware.\n";
         tv.setText(licText);
 
         ScrollView sc = new ScrollView(this);
@@ -11069,7 +11069,7 @@ public final class FishbowlActivity extends AppCompatActivity
         aboutContent.addView(buildTransparencyItem("OpenSSL Security & TLS Stack", "OpenSSL 3.x cryptographic SSL/TLS engine managing local HTTPS encryption and secure outbound metadata sockets."));
         aboutContent.addView(buildTransparencyItem("Fontconfig & FreeType Engines", "libfontconfig.so / libfreetype.so native C libraries used by FFmpeg for video subtitle burn-in and text rendering."));
         aboutContent.addView(buildTransparencyItem("SQLite3 Database Driver", "libe_sqlite3.so embedded lightweight relational database engine storing user library indexes and watch progress locally."));
-        aboutContent.addView(buildTransparencyItem("Application Package & Scope", getPackageName() + " (Fishbowl v" + com.termux.BuildConfig.VERSION_NAME + ") isolated Android package namespace."));
+        aboutContent.addView(buildTransparencyItem("Application Package & Scope", getPackageName() + " (Pocketfin v" + com.termux.BuildConfig.VERSION_NAME + ") isolated Android package namespace."));
         aboutContent.addView(buildTransparencyItem("Privacy & Telemetry Verification", "No background metrics are collected or transmitted to external servers. All media data stays strictly on your device."));
         return aboutContent;
     }
@@ -11823,7 +11823,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
     private void copyDiagnosticsToClipboard() {
         StringBuilder diag = new StringBuilder();
-        diag.append("Fishbowl Jellyfin Diagnostic Report\n");
+        diag.append("Pocketfin Jellyfin Diagnostic Report\n");
         diag.append("App Version: ").append(com.termux.BuildConfig.VERSION_NAME).append(" (Build ").append(com.termux.BuildConfig.VERSION_CODE).append(")\n");
         diag.append("Jellyfin Core: 12.4.0 ARM64\n");
         diag.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
@@ -11843,7 +11843,7 @@ public final class FishbowlActivity extends AppCompatActivity
         }
         ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
         if (cm != null) {
-            cm.setPrimaryClip(ClipData.newPlainText("Fishbowl Error Diagnostics", diag.toString()));
+            cm.setPrimaryClip(ClipData.newPlainText("Pocketfin Error Diagnostics", diag.toString()));
             Toast.makeText(this, "Diagnostic report copied to clipboard", Toast.LENGTH_SHORT).show();
         }
     }
@@ -12089,7 +12089,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
         btnSettingsRetry = createPixelButton("RETRY SETUP", getAccentColor(), Color.WHITE);
         btnSettingsRetry.setOnClickListener(v -> {
-            Toast.makeText(this, "Retrying FishBowl setup...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Retrying Pocketfin setup...", Toast.LENGTH_SHORT).show();
             controller.reinstallRuntime(this);
         });
         btnSettingsRetry.setVisibility(View.GONE);
@@ -12111,11 +12111,11 @@ public final class FishbowlActivity extends AppCompatActivity
         btnAddQsTile.setOnClickListener(v -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 FishbowlQuickSettingsTileService.requestAddTile(this,
-                    () -> Toast.makeText(this, "Fishbowl Quick Settings tile added!", Toast.LENGTH_SHORT).show(),
+                    () -> Toast.makeText(this, "Pocketfin Quick Settings tile added!", Toast.LENGTH_SHORT).show(),
                     () -> Toast.makeText(this, "Quick Settings tile request cancelled or already present.", Toast.LENGTH_SHORT).show()
                 );
             } else {
-                Toast.makeText(this, "To add the Fishbowl tile: swipe down twice from the top of your screen, tap Edit (pencil icon), and drag the Fishbowl tile into active tiles.", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "To add the Pocketfin tile: swipe down twice from the top of your screen, tap Edit (pencil icon), and drag the Pocketfin tile into active tiles.", Toast.LENGTH_LONG).show();
             }
         });
         LinearLayout.LayoutParams pAddTile = new LinearLayout.LayoutParams(-1, dp(36));
@@ -12144,7 +12144,7 @@ public final class FishbowlActivity extends AppCompatActivity
             runtimeStatusText.setTextColor(Color.parseColor("#FFD54F"));
         } else if (initialized) {
             sb.append("STATUS: INSTALLED & VERIFIED\n");
-            sb.append("- FishBowl & Jellyfin Core 12.4.0\n");
+            sb.append("- Pocketfin & Jellyfin Core 12.4.0\n");
             sb.append("- Microsoft .NET 10.0.12 Runtime Engine\n");
             sb.append("- FFmpeg 7.1.4-Jellyfin Transcoder\n");
             sb.append("- OpenSSL & SQLite3 System Libraries\n");
@@ -12177,12 +12177,12 @@ public final class FishbowlActivity extends AppCompatActivity
 
     private void showReinstallConfirmation() {
         TextView tv = new TextView(this);
-        tv.setText("This will extract a fresh copy of FishBowl and FFmpeg runtime files.\n\nYour existing media libraries, user accounts, database, and configurations will NOT be deleted.");
+        tv.setText("This will extract a fresh copy of Pocketfin and FFmpeg runtime files.\n\nYour existing media libraries, user accounts, database, and configurations will NOT be deleted.");
         tv.setTextSize(11.5f);
         tv.setTextColor(Color.parseColor("#A1A1AA"));
         tv.setLineSpacing(dp(2), 1.15f);
 
-        showOledDialog("Reinstall FishBowl Runtime?", "Clean runtime re-extraction", tv,
+        showOledDialog("Reinstall Pocketfin Runtime?", "Clean runtime re-extraction", tv,
                 "REINSTALL", getAccentColor(), () -> {
                     Toast.makeText(this, "Beginning clean runtime extraction...", Toast.LENGTH_SHORT).show();
                     controller.reinstallRuntime(this);
@@ -12229,7 +12229,7 @@ public final class FishbowlActivity extends AppCompatActivity
         }
 
         updateSetupStageItem("setup_step_1", "1. Recombining split package archives (asset chunks)", percent >= 35, percent > 0 && percent < 35);
-        updateSetupStageItem("setup_step_2", "2. Extracting FishBowl & Jellyfin Core 12.4.0 ARM64 runtime", percent >= 65, percent >= 35 && percent < 65);
+        updateSetupStageItem("setup_step_2", "2. Extracting Pocketfin & Jellyfin Core 12.4.0 ARM64 runtime", percent >= 65, percent >= 35 && percent < 65);
         updateSetupStageItem("setup_step_3", "3. Unpacking Microsoft .NET 10 & FFmpeg 7.1.4 transcoder", percent >= 88, percent >= 65 && percent < 88);
         updateSetupStageItem("setup_step_4", "4. Configuring POSIX permissions & system libraries", percent >= 95, percent >= 88 && percent < 95);
         updateSetupStageItem("setup_step_5", "5. Verifying server binaries & service readiness", percent >= 100, percent >= 95 && percent < 100);
@@ -12384,7 +12384,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
             if (showStartupProgress && txtStage1 != null) {
                 if (startupProgressHeader != null) {
-                    startupProgressHeader.setText(isJustReady ? "FishBowl Server Ready" : "Starting FishBowl Server...");
+                    startupProgressHeader.setText(isJustReady ? "Pocketfin Server Ready" : "Starting Pocketfin Server...");
                 }
                 if (startupProgressBar != null) {
                     if (isJustReady) {
@@ -12404,7 +12404,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
                 boolean isLaunchDone = stage.ordinal() > JellyfinController.StartupStage.LAUNCHING_SERVER.ordinal() || state == JellyfinController.State.RUNNING;
                 boolean isLaunchActive = stage == JellyfinController.StartupStage.LAUNCHING_SERVER && state != JellyfinController.State.RUNNING;
-                updateStageRow(txtStage2, "2. Launching FishBowl core server process", isLaunchDone, isLaunchActive);
+                updateStageRow(txtStage2, "2. Launching Pocketfin core server process", isLaunchDone, isLaunchActive);
 
                 boolean isWaitDone = stage.ordinal() > JellyfinController.StartupStage.WAITING_FOR_SERVER.ordinal() || state == JellyfinController.State.RUNNING;
                 boolean isWaitActive = stage == JellyfinController.StartupStage.WAITING_FOR_SERVER && state != JellyfinController.State.RUNNING;
@@ -13121,7 +13121,7 @@ public final class FishbowlActivity extends AppCompatActivity
         long totalMb = total / (1024 * 1024);
         int percent = total > 0 ? (int) ((downloaded * 100) / total) : 0;
 
-        updateStatusText.setText(verInfo + "Downloading update: Fishbowl v" + manager.getLatestVersionName() + "\n" + percent + "%\nProgress: " + downloadedMb + " MB / " + totalMb + " MB");
+        updateStatusText.setText(verInfo + "Downloading update: Pocketfin v" + manager.getLatestVersionName() + "\n" + percent + "%\nProgress: " + downloadedMb + " MB / " + totalMb + " MB");
     }
 
     private String readFirstLine(File f) {

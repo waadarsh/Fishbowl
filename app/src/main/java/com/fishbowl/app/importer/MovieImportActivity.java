@@ -251,7 +251,7 @@ public final class MovieImportActivity extends AppCompatActivity {
         header.addView(titleCol, new LinearLayout.LayoutParams(0, -2, 1.0f));
 
         TextView tag = new TextView(this);
-        tag.setText("FISHBOWL AUTO-ORG");
+        tag.setText("POCKETFIN AUTO-ORG");
         tag.setTextSize(9.5f);
         tag.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
         tag.setTextColor(COLOR_ACCENT);
@@ -1117,11 +1117,11 @@ public final class MovieImportActivity extends AppCompatActivity {
                 try { e = Integer.parseInt(editEpisode.getText().toString().trim()); } catch (Throwable ignored) {}
                 folder = MovieFilenameParser.buildSanitizedTvFolder(t, y, s);
                 file = MovieFilenameParser.buildSanitizedTvFile(t, s, e, -1, ext);
-                lblTo.setText("TO (Fishbowl TV Shows):\n" + baseDir.getAbsolutePath() + "/" + folder + "/" + file);
+                lblTo.setText("TO (Pocketfin TV Shows):\n" + baseDir.getAbsolutePath() + "/" + folder + "/" + file);
             } else {
                 folder = MovieFilenameParser.buildSanitizedName(t, y, "");
                 file = MovieFilenameParser.buildSanitizedName(t, y, ext);
-                lblTo.setText("TO (Fishbowl Movies):\n" + baseDir.getAbsolutePath() + "/" + folder + "/" + file);
+                lblTo.setText("TO (Pocketfin Movies):\n" + baseDir.getAbsolutePath() + "/" + folder + "/" + file);
             }
 
             File destFolder = new File(baseDir, folder);
@@ -1357,7 +1357,7 @@ public final class MovieImportActivity extends AppCompatActivity {
         layout.setPadding(dp(22), dp(22), dp(22), dp(22));
 
         TextView title = new TextView(this);
-        String opName = isMove ? "MOVING MEDIA TO FISHBOWL" : "COPYING MEDIA TO FISHBOWL";
+        String opName = isMove ? "MOVING MEDIA TO POCKETFIN" : "COPYING MEDIA TO POCKETFIN";
         title.setText(opName);
         title.setTextSize(13.5f);
         title.setLetterSpacing(0.08f);
@@ -1443,8 +1443,8 @@ public final class MovieImportActivity extends AppCompatActivity {
                 // 2. Refresh Recent Imports list
                 refreshHistoryUI();
 
-                String msg = (isMove ? "Moved to Fishbowl:\n" : "Copied to Fishbowl:\n") + record.destinationPath;
-                if (jellyfinRefreshed) msg += "\n(Fishbowl library scan dispatched)";
+                String msg = (isMove ? "Moved to Pocketfin:\n" : "Copied to Pocketfin:\n") + record.destinationPath;
+                if (jellyfinRefreshed) msg += "\n(Pocketfin library scan dispatched)";
                 Toast.makeText(MovieImportActivity.this, msg, Toast.LENGTH_LONG).show();
             }
 

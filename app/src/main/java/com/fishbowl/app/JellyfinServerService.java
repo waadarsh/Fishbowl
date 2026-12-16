@@ -154,7 +154,7 @@ public class JellyfinServerService extends Service implements JellyfinController
                 Log.i(TAG, "Service received RESTART_ALL - restarting all media stack services");
                 hasStarted = true;
                 acquireLocks();
-                promoteToForeground(buildNotification("Fishbowl Stack", "Restarting services...", false));
+                promoteToForeground(buildNotification("Pocketfin Stack", "Restarting services...", false));
                 if (serviceManager != null) {
                     serviceManager.stopAllServices();
                 }
@@ -194,7 +194,7 @@ public class JellyfinServerService extends Service implements JellyfinController
                             Log.i(TAG, "Starting companion service via toggle: " + serviceId);
                             hasStarted = true;
                             acquireLocks();
-                            promoteToForeground(buildNotification("Fishbowl Services", "Starting " + ms.getDisplayName() + "...", false));
+                            promoteToForeground(buildNotification("Pocketfin Services", "Starting " + ms.getDisplayName() + "...", false));
                             serviceManager.startServiceByUser(serviceId);
                         }
                     }
@@ -347,7 +347,7 @@ public class JellyfinServerService extends Service implements JellyfinController
                     iconRes = R.drawable.ic_notification_jellyfin;
                 } else if (!isStarting && !anyRunning) {
                     // Only companions that are still starting or recovering
-                    title = "Fishbowl Services";
+                    title = "Pocketfin Services";
                     shortText = "Starting: " + android.text.TextUtils.join(", ", pendingCompanions);
                     expandedText = shortText;
                     subText = "Starting";
@@ -371,7 +371,7 @@ public class JellyfinServerService extends Service implements JellyfinController
                     iconRes = R.drawable.ic_notification_jellyfin;
                 } else {
                     // Only companions are running; Jellyfin is stopped
-                    title = "Fishbowl Services";
+                    title = "Pocketfin Services";
                     shortText = activeCompanions.size() + " active: " + android.text.TextUtils.join(", ", activeCompanions);
                     expandedText = "Running services:\n• " + android.text.TextUtils.join("\n• ", activeCompanions);
                     subText = activeCompanions.size() + " Active";
