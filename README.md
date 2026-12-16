@@ -1,161 +1,136 @@
-> **Pocketfin is an independent fork** of [Suz41/Fishbowl](https://github.com/Suz41/Fishbowl), the
-> original project, which deserves the credit for it. Pocketfin is not an official Fishbowl release,
-> and its problems should not be reported there. It is licensed under the [GNU GPL v3.0](LICENSE),
-> like the original. Changes made here since December 2026: stability and security fixes, optional
-> transcoding on the phone's video chip, and its own name, package ID and signing key.
-> Plans are in [docs/FEATURE_PLAN.md](docs/FEATURE_PLAN.md). Most text and badges below still refer to
-> the original project.
-
-Release builds need your own signing key, given through `FISHBOWL_RELEASE_KEYSTORE_PATH`,
-`FISHBOWL_RELEASE_KEY_ALIAS`, `FISHBOWL_RELEASE_STORE_PASSWORD` and `FISHBOWL_RELEASE_KEY_PASSWORD`.
-Keep the key outside git.
-
 <p align="center">
-  <img src="art/pocketfin_logo.svg" width="120" height="120" alt="Pocketfin Logo" />
+  <img src="art/pocketfin_logo.svg" width="120" height="120" alt="Pocketfin logo" />
 </p>
 
 <h1 align="center">Pocketfin</h1>
 
 <p align="center">
-  <b>Standalone Jellyfin Server 12.3.0 Host & Companion Automation Suite for Android ARM64</b><br>
-  <i>Native POSIX execution on Android Bionic libc without containers, root, or virtualization.</i>
+  <b>A Jellyfin server that runs on your Android phone.</b><br>
+  No root, no container, no computer left switched on.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Suz41/Fishbowl/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/Suz41/Fishbowl/build.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="Build Status" /></a>
-  <a href="https://github.com/Suz41/Fishbowl/releases/tag/v1.4.10-beta.2"><img src="https://img.shields.io/badge/Release-v1.4.10--beta.2-00A4DC?style=flat-square" alt="Latest Release" /></a>
-  <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin%20Core-12.3.0-9B59B6?style=flat-square&logo=jellyfin&logoColor=white" alt="Jellyfin" /></a>
-  <a href="https://dotnet.microsoft.com"><img src="https://img.shields.io/badge/.NET-10.0%20ARM64-512BD4?style=flat-square&logo=dotnet&logoColor=white" alt=".NET" /></a>
-  <a href="https://android.com"><img src="https://img.shields.io/badge/Platform-Android%20ARM64-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPL%20v3.0-F1C40F?style=flat-square" alt="License" /></a>
+  <a href="https://github.com/waadarsh/Pocketfin/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/waadarsh/Pocketfin/build.yml?branch=develop&style=flat-square&label=build" alt="Build status" /></a>
+  <img src="https://img.shields.io/badge/version-1.4.10--beta.2-00A4DC?style=flat-square" alt="Version 1.4.10-beta.2" />
+  <img src="https://img.shields.io/badge/Android-7.0%2B%20ARM64-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 7.0 or newer, ARM64" />
+  <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin-12.3.0-9B59B6?style=flat-square&logo=jellyfin&logoColor=white" alt="Jellyfin 12.3.0" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL%20v3.0-F1C40F?style=flat-square" alt="GPL v3.0" /></a>
 </p>
 
 ---
 
-## Overview
+## What it does
 
-Fishbowl hosts Jellyfin Server 12.3.0 directly on ARM64 Android hardware using Microsoft .NET 10.0 and Android Bionic libc. It provides an unprivileged, offline-first media server environment alongside automated companion daemons, hardware diagnostics, and crash-resilient storage management.
+Pocketfin runs Jellyfin Server 12.3.0 directly on an ARM64 Android phone, using .NET 10 and FFmpeg 7.1.4.
+Other devices on your network connect to it like any Jellyfin server.
 
-- **Unprivileged Execution:** Runs entirely in standard user space without requiring root or unlocked bootloaders.
-- **Native .NET 10 Engine:** Optimized ARM64 JIT compilation tailored for Android Bionic runtime environments.
-- **Integrated Automation Stack:** Modular lifecycle management for Radarr, Sonarr, Prowlarr, Jackett, Transmission, Bazarr, Seerr, and Lidarr.
-- **Hardware-Backed Protection:** Authenticated AES-256-GCM credential encryption via AndroidKeyStore.
-- **Crash-Resilient Storage:** Safe atomic transactions, non-destructive quarantine with 7-day retention, and PRAGMA integrity-validated backups.
-- **Zero Cloud Reliance:** 100% offline, local-network operational, with zero telemetry or tracking.
+It runs Jellyfin only. Unlike the project it started from, it has no Radarr, Sonarr, Lidarr, Prowlarr,
+Jackett, Bazarr, Seerr or Transmission.
 
----
+## Features
 
-## Service Endpoints & Network Ports
+- **Jellyfin on the phone:** start, stop and restart the server, and open its web page inside the app.
+- **Transcoding:** in software by default, with an optional switch to use the phone's video chip.
+- **Media storage:** choose library folders on internal or external drives.
+- **Movie importer:** sort downloaded films and episodes into Jellyfin's folder layout.
+- **Backup and restore:** save settings, accounts and server configuration to one file.
+- **Looking after it:** activity log, diagnostics, crash-loop protection and account password reset.
+- **Shortcuts:** home screen widget, Quick Settings tile and optional automatic start.
+- **Interface:** Jetpack Compose with Material 3 Expressive.
 
-All daemons bind to loopback and the active local LAN interface:
+There is no analytics or tracking. The app goes online to check GitHub for updates, and to TMDB if you
+add your own API key for the importer. Jellyfin itself fetches posters and details as it normally does.
 
-| Service | Port | Runtime | Primary Function |
-| :--- | :--- | :--- | :--- |
-| **Jellyfin Core** | `8096` | .NET 10.0 ARM64 | Media streaming server & library management |
-| **Radarr** | `7878` | .NET 10.0 ARM64 | Automated movie management |
-| **Sonarr** | `8989` | .NET 10.0 ARM64 | Automated TV series management |
-| **Prowlarr** | `9696` | .NET 10.0 ARM64 | Indexer proxy and manager |
-| **Jackett** | `9117` | .NET 10.0 ARM64 | Torznab indexer translator |
-| **Transmission** | `9091` | Native C (Bionic) | Lightweight BitTorrent client |
-| **Bazarr** | `6767` | Python 3.14 | Subtitle downloader and synchronizer |
-| **Seerr** | `5055` | Node.js LTS | Media discovery and requests portal |
-| **Lidarr** | `8686` | .NET 10.0 ARM64 | Music library automation |
+## Requirements
 
----
+- A 64-bit ARM phone (`arm64-v8a`)
+- Android 7.0 (API 24) or newer
+- Free space for the app and server files (under 1 GB), plus your media
 
-## Quick Start
+So far it has been tested on a Samsung Galaxy S23.
 
-### Prerequisites
-- 64-bit ARM device (`aarch64` / ARMv8)
-- Android 7.0 (API 24) or newer (Android 11–16 recommended)
-- 4 GB RAM minimum (6 GB+ recommended for running multiple companion daemons)
+## Install
 
-### Installation
-1. Download `Fishbowl-v1.4.10-beta.2-release-universal.apk` from [Releases](https://github.com/Suz41/Fishbowl/releases/tag/v1.4.10-beta.2).
-2. Install the APK and grant necessary permissions:
-   - **All-Files Access (`MANAGE_EXTERNAL_STORAGE`):** Required for indexing media libraries.
-   - **Battery Optimization Exemption:** Set battery usage to **Unrestricted** to allow persistent background server execution.
-3. Launch Fishbowl and allow initial runtime extraction to complete.
-4. Tap **Start Server** to launch Jellyfin, then select **Open Jellyfin** to access the setup wizard at `http://localhost:8096`.
-5. Companion services can be provisioned and launched selectively from the **Services** tab.
-
----
-
-## Storage & Backup Specifications
-
-### Directory Architecture
-Fishbowl automatically provisions a unified repository on shared storage:
-
-```text
-/storage/emulated/0/PocketfinMedia/
-|-- Movies/       # Movie library collection
-|-- TV/           # TV series library collection
-|-- Music/        # Audio library collection
-|-- Downloads/    # Download staging and temporary cache
-|-- Backups/      # Timestamped configuration and database backups
-`-- .quarantine/  # 7-day retention safety quarantine for orphaned folders
-```
-
-### Automated Backup & Integrity Protection
-- **PRAGMA Integrity Verification:** Pre-export and pre-restore SQLite integrity assertions prevent archive corruption.
-- **WAL/SHM Journal Coordination:** Stale write-ahead journals are cleaned up during restore to prevent replay corruption.
-- **Rollback Snapshots:** Automated safety snapshots ensure instant rollback if restore operations are interrupted.
-
----
-
-## Building from Source
+There are no published releases yet, so you build the APK yourself (see below) and install it:
 
 ```bash
-# Clone the repository
-git clone https://github.com/Suz41/Fishbowl.git
-cd Fishbowl
-
-# Run automated unit test suite
-./gradlew testDebugUnitTest
-
-# Assemble debug APK
-./gradlew assembleDebug
-
-# Assemble release APK (with Proguard/R8 shrinking).
-# Needs FISHBOWL_RELEASE_KEYSTORE_PATH; to only check that it compiles, add -PvalidateReleaseCompilation=true
-./gradlew assembleRelease
+adb install -r app/build/outputs/apk/debug/Pocketfin-*-debug-arm64-v8a.apk
 ```
 
----
+Then:
 
-## Compliance & Legal Disclosures
+1. Open Pocketfin, allow **all files access**, and set battery use to **Unrestricted** so the server keeps running.
+2. Wait for the first-time setup to unpack the server.
+3. Tap **Start server**, then **Open Jellyfin**.
+4. Finish Jellyfin's setup wizard **straight away**. Until you create the admin account, anyone on your
+   network can create it.
 
-> [!IMPORTANT]
-> **Lawful Media & Anti-Piracy Policy**
-> Fishbowl is strictly an open-source personal homelab media server management utility. Fishbowl does **not** host, stream, provide, index, download, or distribute any copyrighted media files, torrents, or unlawful content.
-> 
-> Integrated companion daemons (such as Transmission, Radarr, Sonarr, Prowlarr, Jackett, and Bazarr) are optional, unbundled third-party open-source automation tools designed exclusively for managing personal, legally owned, Creative Commons, or public-domain media. The maintainers do not endorse, facilitate, or condone copyright infringement or digital piracy. Users assume sole and exclusive legal responsibility for complying with all applicable copyright and intellectual property laws in their respective jurisdictions.
+From another device, browse to `http://<phone address>:8096`.
 
-> [!IMPORTANT]
-> **AI-Assisted Development Disclosure**
-> Architectural design, implementation routines, bug fixes, automated refactoring, and technical documentation across this repository are developed with the assistance of artificial intelligence systems (including Google DeepMind Antigravity and Gemini CLI).
-> 
-> All generated code, build configurations, and cryptographic implementations undergo human technical review, multi-suite automated unit testing, and empirical hardware validation on physical Android ARM64 devices prior to release.
+Media is kept in `/storage/emulated/0/PocketfinMedia/` unless you choose another folder.
 
----
+Pocketfin's package ID is `dev.waadarsh.pocketfin`, so it installs next to Fishbowl. Both use port 8096,
+so run one server at a time.
 
-## Acknowledgements
+## Build from source
 
-Fishbowl is made possible by the dedicated work of the open-source community:
+You need:
 
-- **[Jellyfin Project](https://jellyfin.org):** For the free software media system and cross-platform streaming server.
-- **[Servarr Community](https://wiki.servarr.com):** For Radarr, Sonarr, Prowlarr, and Lidarr media collection managers.
-- **[Transmission Project](https://transmissionbt.com):** For the fast, lightweight, and resource-efficient BitTorrent daemon.
-- **[Bazarr Project](https://www.bazarr.media):** For the subtitle management and synchronization engine.
-- **[Jellyseerr Project](https://github.com/Fallenbagel/jellyseerr):** For the discovery and media request management portal.
-- **[Jackett Project](https://github.com/Jackett/Jackett):** For the Torznab proxy translation services.
-- **[Termux Project](https://termux.dev):** For foundational Android userland and POSIX terminal execution tooling.
-- **[Microsoft .NET](https://dotnet.microsoft.com):** For high-performance ARM64 Linux and Android runtime environments.
+- JDK 17 or newer
+- Android SDK platform 37.1
+- Android NDK 29.0.14206865
 
----
+Gradle 9.6.0 comes with the wrapper.
 
-## License & Project Status
+```bash
+git clone https://github.com/waadarsh/Pocketfin.git
+cd Pocketfin
 
-- **Project Status:** Independent community project. Not affiliated with, endorsed by, or sponsored by Jellyfin, Microsoft, Termux, or Google LLC.
-- **License:** Licensed under the [GNU General Public License v3.0 (GPLv3)](LICENSE). See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for complete upstream license notices and source attributions.
-- **Author & Maintainer:** Created and maintained by **Sujal Achari** ([@Suz41](https://github.com/Suz41)).
+./gradlew testDebugUnitTest
+./gradlew assembleDebug
+```
+
+A release build needs your own signing key, given through `FISHBOWL_RELEASE_KEYSTORE_PATH`,
+`FISHBOWL_RELEASE_KEY_ALIAS`, `FISHBOWL_RELEASE_STORE_PASSWORD` and `FISHBOWL_RELEASE_KEY_PASSWORD`.
+(The names are inherited from Fishbowl.) Keep the key outside git. To only check that release code
+compiles:
+
+```bash
+./gradlew assembleRelease -PvalidateReleaseCompilation=true
+```
+
+## Project status
+
+Beta, and a personal project. Expect changes and rough edges. Plans are in
+[docs/FEATURE_PLAN.md](docs/FEATURE_PLAN.md). See [CONTRIBUTING.md](CONTRIBUTING.md) to help, and
+[SECURITY.md](SECURITY.md) to report a security problem.
+
+## Author and maintainer
+
+**Aadarsh Unni Wilson** ([@waadarsh](https://github.com/waadarsh))
+
+## Credits
+
+Pocketfin started as a fork of [Suz41/Fishbowl](https://github.com/Suz41/Fishbowl) by Sujal Achari and
+contributors. The original work remains their copyright. Pocketfin is not an official Fishbowl release,
+so please report its problems here, not there.
+
+It is built on [Jellyfin](https://jellyfin.org), [FFmpeg](https://github.com/jellyfin/jellyfin-ffmpeg),
+[.NET](https://dotnet.microsoft.com) and [Termux](https://termux.dev).
+
+## Licence
+
+[GNU General Public License v3.0](LICENSE). Bundled components and their licences are listed in
+[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+Pocketfin is not affiliated with or endorsed by the Jellyfin project, Microsoft, Termux or Google.
+
+## Lawful use
+
+Pocketfin is a media server for media you have the right to keep and play. It does not host, index,
+download or distribute any content. You are responsible for following the copyright law where you live.
+
+## AI assistance
+
+Pocketfin is developed with the help of AI tools (Claude). The Fishbowl code it started from was written
+with Google Antigravity and Gemini CLI. Changes are built, tested and tried on a physical phone.

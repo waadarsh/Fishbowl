@@ -496,6 +496,8 @@ private fun AboutSection(ui: SettingsUi, actions: SettingsActions, modifier: Mod
         "v${ui.appVersion} • Components and licences", actions, modifier,
     ) {
         Secondary("A Jellyfin media server that runs on your phone, with no trackers.")
+        SpecRow("Author", "Aadarsh Unni Wilson (waadarsh)")
+        SpecRow("Source", "github.com/waadarsh/Pocketfin")
         Heading("Runtime")
         Text(
             ui.runtimeStatus,
@@ -532,13 +534,12 @@ private fun AboutSection(ui: SettingsUi, actions: SettingsActions, modifier: Mod
         ui.versions.forEach { SpecRow(it.name, "v${it.version}") }
 
         Heading("Open source licences")
-        SpecRow("Fishbowl", "GNU GPL v3.0")
+        SpecRow("Pocketfin", "GNU GPL v3.0")
+        SpecRow("Fishbowl (original work)", "GNU GPL v3.0")
         SpecRow("Jellyfin server", "GNU GPL v2.0")
         SpecRow("FFmpeg", "LGPL v2.1+ / GPL v2.0+")
         SpecRow(".NET runtime", "MIT")
         SpecRow("Termux", "Apache 2.0")
-        SpecRow("Jellyseerr", "MIT")
-        SpecRow("FlareSolverr", "MIT")
         SettingRow("Licence text and notices", "Third-party notices and legal disclaimers") {
             FilledTonalButton(onClick = actions::showLicenses) { Text("View") }
         }

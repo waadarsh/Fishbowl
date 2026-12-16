@@ -2598,8 +2598,10 @@ public final class FishbowlActivity extends AppCompatActivity
 
     private void showLicensesDialog() {
         String licText = "POCKETFIN OPEN SOURCE LICENSES & NOTICES\n\n"
-                + "1. Fishbowl (GPL-3.0)\n"
-                + "Copyright (c) 2026 Fishbowl Contributors\n"
+                + "1. Pocketfin (GPL-3.0)\n"
+                + "Copyright (c) 2026 Aadarsh Unni Wilson\n"
+                + "github.com/waadarsh/Pocketfin\n"
+                + "Based on Fishbowl, Copyright (c) 2026 Fishbowl Contributors\n"
                 + "Licensed under the GNU General Public License v3.0.\n\n"
                 + "2. Jellyfin Server (GPL-2.0)\n"
                 + "Copyright (c) Jellyfin Contributors\n"
@@ -2613,7 +2615,7 @@ public final class FishbowlActivity extends AppCompatActivity
                 + "6. Legal & Anti-Piracy Policy\n"
                 + "Pocketfin is a personal homelab management utility and does not host, index, or distribute copyrighted media. End users are solely responsible for ensuring compliance with all applicable copyright and intellectual property laws.\n\n"
                 + "7. AI-Assisted Development Disclosure\n"
-                + "Pocketfin is developed and maintained with the assistance of artificial intelligence systems (Google DeepMind Antigravity and Gemini CLI) and empirically verified on physical hardware.\n";
+                + "Pocketfin is developed with the help of AI tools (Claude). The Fishbowl code it started from was written with Google DeepMind Antigravity and Gemini CLI.\n";
         PocketfinDialog d = new PocketfinDialog(this)
                 .title("Open source licences")
                 .subtitle("Third-party components and legal notices");

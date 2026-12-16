@@ -1,13 +1,13 @@
-# Contributing to Fishbowl
+# Contributing to Pocketfin
 
-Thank you for your interest in contributing to Fishbowl. We welcome contributions from developers, testers, designers, and documentation contributors.
+Thank you for your interest in contributing to Pocketfin. We welcome contributions from developers, testers, designers, and documentation contributors.
 
 ---
 
 ## Community & Upstream Notice
 
-- **Unofficial Community Project:** Fishbowl is an independent, unofficial community project and is not affiliated with, maintained by, or endorsed by the official Jellyfin project or its core developers.
-- **Do Not Contact Upstream Jellyfin:** Please do not submit bug reports, support tickets, or inquiries regarding Fishbowl to official Jellyfin forums, issue trackers, or Discord servers. Direct all contributions, questions, and issues exclusively to this repository.
+- **Unofficial Community Project:** Pocketfin is an independent, unofficial community project and is not affiliated with, maintained by, or endorsed by the official Jellyfin project or its core developers.
+- **Do Not Contact Upstream Jellyfin:** Please do not submit bug reports, support tickets, or inquiries regarding Pocketfin to official Jellyfin forums, issue trackers, or Discord servers. Direct all contributions, questions, and issues exclusively to this repository.
 - **Tone & Code Hygiene:** This project enforces a strict zero-emoji policy across all code, commit messages, documentation, UI strings, and issue templates.
 
 ---
@@ -35,19 +35,19 @@ Contributions to project documentation, technical guides, and code comments are 
 - Expand hardware transcoding and network architecture documentation
 
 ### Submit Code Changes
-To contribute code to Fishbowl:
+To contribute code to Pocketfin:
 
 1. **Fork the Repository:** Create your own fork on GitHub.
-2. **Branch from main:** `git checkout -b feature/your-feature-name`
+2. **Branch from develop:** `git checkout -b feature/your-feature-name develop`
 3. **Make Surgical Edits:** Keep changes targeted and modular. Avoid unnecessary formatting churn.
 4. **Adhere to Code Style:**
-   - Pure Dark Mode palette for UI components (`#121316` background, `#1E2025` card surface, `#272930` elevated/pressed, `#00A4DC` cyan accent).
-   - Zero emojis in Java code, strings, log messages, and documentation.
-   - Maintain backwards compatibility across Android 5.0 through Android 16 (API 21 to 36).
+   - Screens are Jetpack Compose with Material 3 Expressive; use the theme colours and `Dimens`.
+   - Zero emojis in code, strings, log messages, and documentation.
+   - Keep Android 7.0 (API 24) and newer working.
 5. **Verify on Physical Hardware:**
    - Build and test on a physical ARM64 Android device.
    - Confirm `./gradlew assembleDebug` and `./gradlew assembleRelease -PvalidateReleaseCompilation=true` pass with zero errors.
-6. **Submit a Pull Request:** Open a PR against `main` with a clear explanation of changes, test evidence, and related issue numbers.
+6. **Submit a Pull Request:** Open a PR against `develop` with a clear explanation of changes, test evidence, and related issue numbers.
 
 ---
 
@@ -55,16 +55,16 @@ To contribute code to Fishbowl:
 
 ### Prerequisites
 - Windows 10/11, macOS, or Linux
-- OpenJDK 17 or OpenJDK 21
-- Android SDK Platform Tools (API 21 through 36)
-- Android NDK (r25+)
+- OpenJDK 17 or newer
+- Android SDK platform 37.1 and platform tools
+- Android NDK 29.0.14206865
 - Physical ARM64 Android device with USB debugging enabled (recommended)
 
 ### Build and Verification Commands
 ```bash
 # Clone the repository
-git clone https://github.com/Suz41/Fishbowl.git
-cd Fishbowl
+git clone https://github.com/waadarsh/Pocketfin.git
+cd Pocketfin
 
 # Download Termux bootstrap packages
 ./gradlew downloadBootstraps
@@ -82,7 +82,7 @@ cd Fishbowl
 ./gradlew assembleDebug
 
 # Install directly to connected device
-adb install -r -d app/build/outputs/apk/debug/Fishbowl-*-debug-*.apk
+adb install -r -d app/build/outputs/apk/debug/Pocketfin-*-debug-*.apk
 
 # Check that release code compiles (signed with the public testkey, do not publish)
 ./gradlew assembleRelease -PvalidateReleaseCompilation=true
