@@ -51,6 +51,8 @@ public final class UpdateManager {
     private static final String KEY_UPDATE_CHANNEL = "update_channel";
     public static final String CHANNEL_STABLE = "stable";
     public static final String CHANNEL_BETA = "beta";
+    private static final Pattern VERSION_TAG =
+            Pattern.compile("v?(\\d{1,3})\\.(\\d{1,2})\\.(\\d{1,2})(?:-beta\\.(\\d{1,2}))?");
     private static final long CACHE_DURATION_MS = 24 * 60 * 60 * 1000L; // 24 hours
 
     public enum State {
@@ -399,81 +401,21 @@ public final class UpdateManager {
         return parseVersionCodeFromTag(tagName);
     }
 
+    /**
+     * Version code for a Pocketfin release tag: MAJOR.MINOR.PATCH followed by two digits for the
+     * build, 01 to 98 for betas and 99 for the stable release. "v1.0.0-beta.1" is 1000001 and
+     * "v1.0.0" is 1000099. app/build.gradle must use the same numbers. Returns -1 for any other tag.
+     */
     public static int parseVersionCodeFromTag(String tagName) {
         if (tagName == null) return -1;
-        String lower = tagName.toLowerCase(Locale.ROOT).trim();
-
-        // Support git commit revision tags like v1.4.9-r1625
-        int rIdx = lower.lastIndexOf("-r");
-        if (rIdx != -1) {
-            String rDigits = extractDigits(lower.substring(rIdx + 2));
-            if (!rDigits.isEmpty()) {
-                try {
-                    int rev = Integer.parseInt(rDigits);
-                    if (rev > 1000) {
-                        return 100000 + rev;
-                    }
-                } catch (NumberFormatException ignored) {}
-            }
-        }
-
-        if (lower.contains("1.4.9-beta.1") || lower.contains("1.4.9-beta1") || lower.contains("1.4.9-beta") || lower.contains("1.4.9 beta")) return 101416;
-        if (lower.contains("1.4.9")) return 101415;
-        if (lower.contains("1.4.8-beta.2")) return 101413;
-        if (lower.contains("1.4.8-beta.1")) return 101412;
-        if (lower.contains("1.4.8")) return 101414;
-        if (lower.contains("1.4.7-beta.3")) return 101411;
-        if (lower.contains("1.4.7-beta.2")) return 101410;
-        if (lower.contains("1.4.7-beta.1")) return 101409;
-        if (lower.contains("1.4.6")) return 101408;
-        if (lower.contains("1.4.5")) return 101407;
-        if (lower.contains("1.4.3")) return 101405;
-        if (lower.contains("1.4.2")) return 101404;
-        if (lower.contains("1.4.1")) return 101403;
-        if (lower.contains("1.4.0")) return 101402;
-
-        try {
-            int betaIdx = lower.indexOf("-beta");
-            int betaNum = 0;
-            String verPart = lower;
-            if (betaIdx != -1) {
-                verPart = lower.substring(0, betaIdx);
-                String rest = lower.substring(betaIdx + 5);
-                if (rest.startsWith(".")) rest = rest.substring(1);
-                int b = 0;
-                while (b < rest.length() && Character.isDigit(rest.charAt(b))) {
-                    b++;
-                }
-                betaNum = b > 0 ? Integer.parseInt(rest.substring(0, b)) : 1;
-            }
-
-            int p1 = verPart.indexOf('.');
-            if (p1 != -1) {
-                int p2 = verPart.indexOf('.', p1 + 1);
-                if (p2 != -1) {
-                    int p3 = p2 + 1;
-                    while (p3 < verPart.length() && Character.isDigit(verPart.charAt(p3))) {
-                        p3++;
-                    }
-                    String majStr = extractDigits(verPart.substring(0, p1));
-                    String minStr = extractDigits(verPart.substring(p1 + 1, p2));
-                    String patStr = extractDigits(verPart.substring(p2 + 1, p3));
-                    if (!majStr.isEmpty() && !minStr.isEmpty() && !patStr.isEmpty()) {
-                        int major = Integer.parseInt(majStr);
-                        int minor = Integer.parseInt(minStr);
-                        int patch = Integer.parseInt(patStr);
-                        if (betaIdx != -1) {
-                            return 100000 + (major * 1000) + (minor * 100) + (patch * 2) + betaNum;
-                        } else if (major == 1 && minor == 4 && patch >= 8) {
-                            return 101414 + (patch - 8);
-                        } else {
-                            return 100000 + (major * 1000) + (minor * 100) + patch;
-                        }
-                    }
-                }
-            }
-        } catch (Exception ignored) {}
-        return -1;
+        Matcher m = VERSION_TAG.matcher(tagName.trim().toLowerCase(Locale.ROOT));
+        if (!m.matches()) return -1;
+        int major = Integer.parseInt(m.group(1));
+        int minor = Integer.parseInt(m.group(2));
+        int patch = Integer.parseInt(m.group(3));
+        int build = m.group(4) == null ? 99 : Integer.parseInt(m.group(4));
+        if (major < 1 || (m.group(4) != null && (build < 1 || build > 98))) return -1;
+        return major * 1000000 + minor * 10000 + patch * 100 + build;
     }
 
     private static String extractDigits(String s) {

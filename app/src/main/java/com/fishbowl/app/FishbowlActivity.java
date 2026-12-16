@@ -1716,7 +1716,8 @@ public final class FishbowlActivity extends AppCompatActivity
     private void exportSanitizedDiagnostics() {
         StringBuilder sb = new StringBuilder();
         sb.append("=== Pocketfin System Diagnostics ===\n");
-        sb.append("App Version: ").append("1.4.8-beta.1 (101412)\n");
+        sb.append("App Version: ").append(com.termux.BuildConfig.VERSION_NAME)
+                .append(" (").append(com.termux.BuildConfig.VERSION_CODE).append(")\n");
         sb.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
         sb.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
         sb.append("Architecture: ").append(Build.SUPPORTED_ABIS != null && Build.SUPPORTED_ABIS.length > 0 ? Build.SUPPORTED_ABIS[0] : "unknown").append("\n");

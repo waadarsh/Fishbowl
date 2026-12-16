@@ -86,26 +86,25 @@ public class UpdateManagerSecurityTest {
      */
     @Test
     public void test12c_VersionTagParsingAndDowngradeDetection() {
-        // Known version tags
-        int v147beta1 = UpdateManager.parseVersionCodeFromTag("v1.4.7-beta.1");
-        int v147beta2 = UpdateManager.parseVersionCodeFromTag("v1.4.7-beta.2");
-        int v148beta1 = UpdateManager.parseVersionCodeFromTag("v1.4.8-beta.1");
-        int v148beta2 = UpdateManager.parseVersionCodeFromTag("v1.4.8-beta.2");
+        Assert.assertEquals(1000001, UpdateManager.parseVersionCodeFromTag("v1.0.0-beta.1"));
+        Assert.assertEquals(1000099, UpdateManager.parseVersionCodeFromTag("v1.0.0"));
+        Assert.assertEquals(1020305, UpdateManager.parseVersionCodeFromTag("1.2.3-beta.5"));
+        // The running app must carry the code its own version name stands for.
+        Assert.assertEquals(com.termux.BuildConfig.VERSION_CODE,
+                UpdateManager.parseVersionCodeFromTag(com.termux.BuildConfig.VERSION_NAME));
 
-        Assert.assertEquals("v1.4.7-beta.1 parses to expected code", 101409, v147beta1);
-        Assert.assertEquals("v1.4.7-beta.2 parses to expected code", 101410, v147beta2);
-        Assert.assertTrue("v1.4.8-beta.1 is higher than v1.4.7-beta.2", v148beta1 > v147beta2);
-        Assert.assertTrue("v1.4.8-beta.2 is higher than v1.4.8-beta.1", v148beta2 > v148beta1);
+        // Each release is higher than the one before it, and all are above the old 101418.
+        String[] inOrder = {"v1.0.0-beta.1", "v1.0.0-beta.2", "v1.0.0", "v1.0.1-beta.1", "v1.1.0", "v2.0.0-beta.1"};
+        int previous = 101418;
+        for (String tag : inOrder) {
+            int code = UpdateManager.parseVersionCodeFromTag(tag);
+            Assert.assertTrue(tag + " must be higher than the release before it", code > previous);
+            previous = code;
+        }
 
-        // Downgrade detection logic
-        int currentInstalledVersionCode = v148beta1;
-        int incomingOldVersionCode = v147beta2;
-        boolean isDowngrade = incomingOldVersionCode < currentInstalledVersionCode;
-        Assert.assertTrue("Older version code must be detected as an illegal downgrade", isDowngrade);
-
-        int incomingNewVersionCode = v148beta2;
-        boolean isUpgrade = incomingNewVersionCode >= currentInstalledVersionCode;
-        Assert.assertTrue("Higher or equal version code is permitted", isUpgrade);
+        for (String other : new String[] {null, "", "v1.0", "v1.0.0-rc.1", "v1.0.0-beta.99", "v1.0.100", "nightly"}) {
+            Assert.assertEquals("Not a release tag: " + other, -1, UpdateManager.parseVersionCodeFromTag(other));
+        }
     }
 
     /**
