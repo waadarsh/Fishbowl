@@ -48,10 +48,20 @@ public final class ServerPrograms {
         }
     }
 
-    /** Ends a server of ours that outlived the app process. Android only shows us our own processes. */
+    /** Ends a server of ours that outlived the app process. */
     public static void killLeftoverServer() {
+        for (int pid : serverProcesses()) android.os.Process.killProcess(pid);
+    }
+
+    public static boolean hasServerProcess() {
+        return !serverProcesses().isEmpty();
+    }
+
+    /** Android only shows us our own processes, so another app's server is never in this list. */
+    private static List<Integer> serverProcesses() {
+        List<Integer> found = new ArrayList<>();
         File[] processes = new File("/proc").listFiles();
-        if (processes == null) return;
+        if (processes == null) return found;
         for (File process : processes) {
             try {
                 int pid = Integer.parseInt(process.getName());
@@ -61,12 +71,12 @@ public final class ServerPrograms {
                 try (java.io.FileInputStream in = new java.io.FileInputStream(new File(process, "cmdline"))) {
                     length = in.read(buffer);
                 }
-                String command = new String(buffer, 0, Math.max(0, length));
-                if (command.contains("jellyfin.dll")) android.os.Process.killProcess(pid);
+                if (new String(buffer, 0, Math.max(0, length)).contains("jellyfin.dll")) found.add(pid);
             } catch (Exception ignored) {
                 // not a process folder, or it has already exited
             }
         }
+        return found;
     }
 
     /** The command that runs a .NET program: our launcher, the runtime folder, the host library. */

@@ -526,7 +526,12 @@ public class JellyfinController {
                 }
                 return;
             }
-            boolean ready = isReady();
+            // Another app can answer on the same port, so a reply alone does not mean our server is up
+            boolean ours;
+            synchronized (JellyfinController.this) {
+                ours = jellyfinProcess != null && jellyfinProcess.isAlive();
+            }
+            boolean ready = (ours || ServerPrograms.hasServerProcess()) && isReady();
             synchronized (JellyfinController.this) {
                 if (ready) {
                     if (currentState != State.RUNNING) {
