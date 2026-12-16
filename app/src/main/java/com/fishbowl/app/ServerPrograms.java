@@ -56,7 +56,12 @@ public final class ServerPrograms {
             try {
                 int pid = Integer.parseInt(process.getName());
                 if (pid == android.os.Process.myPid()) continue;
-                String command = new String(java.nio.file.Files.readAllBytes(new File(process, "cmdline").toPath()));
+                byte[] buffer = new byte[4096];
+                int length;
+                try (java.io.FileInputStream in = new java.io.FileInputStream(new File(process, "cmdline"))) {
+                    length = in.read(buffer);
+                }
+                String command = new String(buffer, 0, Math.max(0, length));
                 if (command.contains("jellyfin.dll")) android.os.Process.killProcess(pid);
             } catch (Exception ignored) {
                 // not a process folder, or it has already exited
