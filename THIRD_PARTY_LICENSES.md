@@ -4,6 +4,8 @@ Pocketfin is free software licensed under the **GNU General Public License v3.0 
 
 Pocketfin is based on [Fishbowl](https://github.com/Suz41/Fishbowl), copyright its contributors, under the same license.
 
+The memory profile is adapted from [FinBowl](https://github.com/Suz41/FinBowl), copyright Sujal Achari and contributors, under the same license.
+
 This document provides full attribution, licensing details, and source code disclosures for all open-source libraries, runtimes, and bundled binary components included in or interfaced with Pocketfin.
 
 ---

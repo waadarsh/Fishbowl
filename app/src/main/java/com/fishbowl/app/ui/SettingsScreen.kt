@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,6 +46,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,6 +99,7 @@ private fun SettingsScreen(ui: SettingsUi, actions: SettingsActions, modifier: M
                 SecuritySection(ui, actions)
                 DiagnosticsCard(actions)
                 PlaybackSection(ui, actions)
+                MemorySection(ui, actions)
                 UpdatesSection(ui, actions)
                 BackupSection(ui, actions)
                 ImporterSection(ui, actions)
@@ -487,6 +490,37 @@ private fun ImporterSection(ui: SettingsUi, actions: SettingsActions, modifier: 
                 "If it already exists: keep both. The original is kept.",
         )
     }
+}
+
+@Composable
+private fun MemorySection(ui: SettingsUi, actions: SettingsActions, modifier: Modifier = Modifier) {
+    Section(SettingsSection.MEMORY, "Memory profile", ui.memorySummary, actions, modifier) {
+        Secondary("Limits how much memory Jellyfin uses. Applies the next time the server starts.")
+        MemoryChoice("auto", "Auto", "Limits only phones with less than 4 GB", ui, actions)
+        MemoryChoice("ultra_low", "Ultra-low", "For phones with 1 to 2 GB", ui, actions)
+        MemoryChoice("low", "Low", "For phones with 3 GB", ui, actions)
+        MemoryChoice("balanced", "Balanced", "No limits", ui, actions)
+        Secondary("A limit that is too tight can stop Jellyfin while it scans a large library.")
+    }
+}
+
+@Composable
+private fun MemoryChoice(
+    key: String,
+    title: String,
+    detail: String,
+    ui: SettingsUi,
+    actions: SettingsActions,
+    modifier: Modifier = Modifier,
+) {
+    val selected = ui.memoryProfile == key
+    ListItem(
+        headlineContent = { Text(title) },
+        supportingContent = { Text(detail) },
+        leadingContent = { RadioButton(selected, onClick = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = modifier.selectable(selected, role = Role.RadioButton) { actions.setMemoryProfile(key) },
+    )
 }
 
 @Composable

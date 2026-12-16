@@ -44,6 +44,8 @@ class SettingsUi {
     var permissions by mutableStateOf<Permissions?>(null)
     var accounts by mutableStateOf<List<Account>?>(null)
     var videoChip by mutableStateOf(false)
+    var memoryProfile by mutableStateOf("auto")
+    var memorySummary by mutableStateOf("")
 
     var beta by mutableStateOf(false)
     var updateStatus by mutableStateOf("")
@@ -89,6 +91,7 @@ interface SettingsActions {
 
     fun runDiagnostics()
     fun setVideoChip(on: Boolean)
+    fun setMemoryProfile(key: String)
     fun showBenchmarks()
 
     fun setBetaChannel(beta: Boolean)
@@ -113,4 +116,4 @@ interface SettingsActions {
     fun reportBug()
 }
 
-enum class SettingsSection { PERMISSIONS, SECURITY, PLAYBACK, UPDATES, BACKUP, IMPORTER, ABOUT }
+enum class SettingsSection { PERMISSIONS, SECURITY, PLAYBACK, MEMORY, UPDATES, BACKUP, IMPORTER, ABOUT }

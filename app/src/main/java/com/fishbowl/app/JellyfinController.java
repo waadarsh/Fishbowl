@@ -913,6 +913,13 @@ public class JellyfinController {
             env.put("DOTNET_TieredPGO", "0");
 
             JellyfinBootstrapper.addPathFix(ctx, env);
+            Context memoryContext = ctx != null ? ctx : appContext;
+            MemoryProfile.apply(memoryContext, env);
+            if (memoryContext != null) {
+                synchronized (this) {
+                    appendLogLocked("MEMORY_PROFILE: " + MemoryProfile.describe(memoryContext));
+                }
+            }
 
             // §2: Merge stdout+stderr to prevent blocked pipe
             pb.redirectErrorStream(true);

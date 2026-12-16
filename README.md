@@ -31,6 +31,7 @@ Jackett, Bazarr, Seerr or Transmission.
 
 - **Jellyfin on the phone:** start, stop and restart the server, and open its web page inside the app.
 - **Transcoding:** in software by default, with an optional switch to use the phone's video chip.
+- **Memory profile:** limits Jellyfin's memory on phones with less than 4 GB, automatically or by choice.
 - **Media storage:** choose library folders on internal or external drives.
 - **Movie importer:** sort downloaded films and episodes into Jellyfin's folder layout.
 - **Backup and restore:** save settings, accounts and server configuration to one file.

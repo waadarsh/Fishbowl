@@ -1868,6 +1868,7 @@ public final class FishbowlActivity extends AppCompatActivity
         SharedPreferences prefs = getFishbowlPrefs();
         settingsUi.setAutoStart(prefs.getBoolean("auto_start_app", prefs.getBoolean("auto_start", false)));
         settingsUi.setVideoChip(VideoChip.isSwitchedOn());
+        refreshMemoryProfile();
         com.fishbowl.app.importer.DownloadDetectionManager dm =
                 com.fishbowl.app.importer.DownloadDetectionManager.getInstance(this);
         settingsUi.setDetectDownloads(dm.isDetectionEnabled());
@@ -2007,6 +2008,17 @@ public final class FishbowlActivity extends AppCompatActivity
             Toast.makeText(this, "Could not save this setting", Toast.LENGTH_SHORT).show();
         }
         settingsUi.setVideoChip(VideoChip.isSwitchedOn());
+    }
+
+    private void refreshMemoryProfile() {
+        settingsUi.setMemoryProfile(MemoryProfile.configured(this).key);
+        settingsUi.setMemorySummary(MemoryProfile.describe(this));
+    }
+
+    @Override
+    public void setMemoryProfile(String key) {
+        MemoryProfile.setConfigured(this, MemoryProfile.Mode.of(key));
+        refreshMemoryProfile();
     }
 
     @Override
