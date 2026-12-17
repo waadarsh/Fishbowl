@@ -36,6 +36,7 @@ enum class RuntimeTone { OK, BUSY, FAILED }
 /** What the Settings screen shows. The activity owns the logic and writes the results here. */
 class SettingsUi {
     var autoStart by mutableStateOf(false)
+    var webTheme by mutableStateOf(true)
 
     var storageTitle by mutableStateOf("Pocketfin storage")
     var storageSubtitle by mutableStateOf("Calculating storage breakdown…")
@@ -94,6 +95,7 @@ interface SettingsActions {
 
     fun runDiagnostics()
     fun setVideoChip(on: Boolean)
+    fun setWebTheme(on: Boolean)
     fun setMemoryProfile(key: String)
     fun showBenchmarks()
 

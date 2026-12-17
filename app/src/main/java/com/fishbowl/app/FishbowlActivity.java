@@ -1870,6 +1870,7 @@ public final class FishbowlActivity extends AppCompatActivity
         SharedPreferences prefs = getFishbowlPrefs();
         settingsUi.setAutoStart(prefs.getBoolean("auto_start_app", prefs.getBoolean("auto_start", false)));
         settingsUi.setVideoChip(VideoChip.isSwitchedOn());
+        settingsUi.setWebTheme(WebTheme.isOn(this));
         refreshMemoryProfile();
         com.fishbowl.app.importer.DownloadDetectionManager dm =
                 com.fishbowl.app.importer.DownloadDetectionManager.getInstance(this);
@@ -1898,6 +1899,12 @@ public final class FishbowlActivity extends AppCompatActivity
     }
 
     // -- Settings actions ----------------------------------------------------
+
+    @Override
+    public void setWebTheme(boolean on) {
+        WebTheme.setOn(this, on);
+        settingsUi.setWebTheme(on);
+    }
 
     @Override
     public void setAutoStart(boolean on) {

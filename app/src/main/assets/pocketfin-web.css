@@ -1,0 +1,135 @@
+/*
+ * Pocketfin's Material 3 Expressive look for the Jellyfin pages shown inside the app.
+ * Colours match ui/PocketfinTheme.kt (dark). Nothing here is loaded from outside the app.
+ */
+:root {
+  --jf-palette-background-default: #101526 !important;
+  --jf-palette-background-defaultImage: none !important;
+  --jf-palette-background-paper: #1c2134 !important;
+  --jf-palette-background-paperChannel: 28 33 52 !important;
+  --jf-palette-AppBar-defaultBg: #181d2f !important;
+  --jf-palette-AppBar-transparentBg: rgba(16, 21, 38, 0.72) !important;
+  --jf-palette-primary-main: #e5b4f6 !important;
+  --jf-palette-primary-mainChannel: 229 180 246 !important;
+  --jf-palette-primary-dark: #c999da !important;
+  --jf-palette-primary-contrastText: #45105a !important;
+  --jf-palette-secondary-main: #7fd0ff !important;
+  --jf-palette-secondary-contrastText: #00344a !important;
+  --jf-palette-text-primary: #e2e2ef !important;
+  --jf-palette-text-secondary: #c6c5d8 !important;
+  --jf-palette-divider: #454859 !important;
+  --jf-palette-error-main: #ffb4ab !important;
+  --jf-palette-error-contrastText: #690005 !important;
+  --jf-palette-Button-inheritContainedBg: #272c3f !important;
+  --jf-palette-Button-inheritContainedHoverBg: #32374a !important;
+  --jf-palette-FilledInput-bg: #272c3f !important;
+  --jf-palette-SnackbarContent-bg: #e2e2ef !important;
+  --jf-palette-SnackbarContent-color: #101526 !important;
+  --jf-card-borderRadius: 16px !important;
+  color-scheme: dark;
+}
+
+html, body, button, input, select, textarea, h1, h2, h3 {
+  font-family: system-ui, Roboto, "Noto Sans", sans-serif !important;
+}
+
+h1, h2 {
+  font-weight: 700 !important;
+}
+
+html, .backgroundContainer, .dialog, .nowPlayingPlaylist, .wizardStartForm {
+  background-color: #101526 !important;
+}
+
+/* Buttons are pills that tighten when pressed. */
+.emby-button.raised, .emby-button.fab, .MuiButton-root, .MuiChip-root {
+  border-radius: 999px !important;
+  text-transform: none !important;
+  font-weight: 600 !important;
+  transition: border-radius 0.2s cubic-bezier(0.2, 0, 0, 1) !important;
+}
+
+.emby-button.raised, .MuiButton-root {
+  min-height: 48px;
+}
+
+.emby-button.raised:active, .MuiButton-root:active {
+  border-radius: 12px !important;
+}
+
+.emby-button.raised {
+  background: #272c3f !important;
+  color: #e2e2ef !important;
+}
+
+.emby-button.raised.button-submit, .button-submit {
+  background: #e5b4f6 !important;
+  color: #45105a !important;
+}
+
+.emby-input, .emby-textarea, .emby-select-withcolor {
+  background: #272c3f !important;
+  border: 2px solid transparent !important;
+  border-radius: 16px !important;
+  color: #e2e2ef !important;
+  min-height: 48px;
+}
+
+.emby-input:focus, .emby-textarea:focus, .emby-select-withcolor:focus {
+  border-color: #e5b4f6 !important;
+}
+
+.MuiOutlinedInput-root, .MuiFilledInput-root {
+  border-radius: 16px !important;
+}
+
+.checkboxOutline {
+  border-radius: 6px !important;
+}
+
+/* Surfaces */
+.MuiCard-root, .MuiAccordion-root, .paperList, .visualCardBox {
+  border-radius: 24px !important;
+  overflow: hidden;
+}
+
+.visualCardBox, .paperList, .MuiCard-root {
+  background-color: #1c2134 !important;
+}
+
+.cardScalable, .cardImageContainer, .cardContent, .cardOverlayContainer {
+  border-radius: 16px !important;
+}
+
+.dialog:not(.dialog-fullscreen), .MuiDialog-paper:not(.MuiDialog-paperFullScreen), .actionSheet {
+  border-radius: 28px !important;
+  background-color: #272c3f !important;
+}
+
+.MuiMenu-paper, .MuiPopover-paper, .toast {
+  border-radius: 16px !important;
+}
+
+/* Navigation */
+.mainDrawer, .MuiDrawer-paper {
+  background-color: #181d2f !important;
+}
+
+.navMenuOption, .MuiListItemButton-root, .actionSheetMenuItem {
+  border-radius: 999px !important;
+}
+
+.navMenuOption-selected, .MuiListItemButton-root.Mui-selected {
+  background-color: #004c6a !important;
+  color: #c5e7ff !important;
+}
+
+.emby-tab-button {
+  border-radius: 999px !important;
+  text-transform: none !important;
+}
+
+.emby-tab-button-active {
+  background-color: #5e2c73 !important;
+  color: #f8d8ff !important;
+}

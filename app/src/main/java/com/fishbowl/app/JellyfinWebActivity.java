@@ -236,6 +236,12 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
             }
 
             @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                super.onPageCommitVisible(view, url);
+                applyTheme(url); // early, so the plain look does not flash first
+            }
+
+            @Override
             public void onReceivedSslError(WebView view, android.webkit.SslErrorHandler handler, android.net.http.SslError error) {
                 Log.e(TAG, "SSL certificate validation failed: " + (error != null ? error.toString() : "unknown") + ". Rejecting connection for security.");
                 if (handler != null) {
@@ -256,6 +262,8 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
                     "    document.getElementsByTagName('head')[0].appendChild(meta);" +
                     "  }" +
                     "})();", null);
+
+                applyTheme(url);
 
                 // Only install authorized local authentication bridge callbacks on verified local service origins
                 if (!isLocalServiceUrl(url)) {
@@ -361,6 +369,19 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
             controller.addListener(this);
             checkServerState(controller.getState());
         }
+    }
+
+    private void applyTheme(String url) {
+        if (web != null && isLocalServiceUrl(url) && WebTheme.appliesTo(url)) {
+            web.evaluateJavascript(WebTheme.script(this), null);
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // The switch in Settings may have changed while this page was open
+        if (web != null) applyTheme(web.getUrl());
     }
 
     private boolean isLocalOrLanHost(String host) {
