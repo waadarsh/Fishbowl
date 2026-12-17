@@ -26,6 +26,7 @@ public class FishbowlApplication extends TermuxApplication {
         sInstance = this;
         super.onCreate();
         registerActivityLifecycleCallbacks(new SystemBarPadding());
+        AppLanguage.apply(this);
 
         Context context = getApplicationContext();
         Log.i(TAG, "Initializing FishBowl standalone media server application");
