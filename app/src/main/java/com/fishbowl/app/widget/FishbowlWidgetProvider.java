@@ -63,7 +63,10 @@ public class FishbowlWidgetProvider extends AppWidgetProvider {
         JellyfinController.State jfState = (controller != null) ? controller.getState() : JellyfinController.State.STOPPED;
 
         boolean isRunning = jfState == JellyfinController.State.RUNNING;
-        boolean isStarting = (jfState == JellyfinController.State.STARTING || jfState == JellyfinController.State.INITIALIZING);
+        // A restart passes through a stopped moment; it is still on its way up
+        boolean restarting = controller != null && controller.isRestarting() && jfState == JellyfinController.State.STOPPED;
+        boolean isStarting = (restarting || jfState == JellyfinController.State.STARTING
+                || jfState == JellyfinController.State.INITIALIZING);
         boolean isStopping = (jfState == JellyfinController.State.STOPPING);
         boolean isCrashed = (jfState == JellyfinController.State.CRASHED
                 || jfState == JellyfinController.State.CRASH_LOOP
@@ -76,10 +79,12 @@ public class FishbowlWidgetProvider extends AppWidgetProvider {
                     "Server running", getLanAddress() + up);
         } else if (isStarting) {
             showState(views, "Starting", R.drawable.widget_chip_busy, "#C5E7FF",
-                    "Starting server\u2026", "Jellyfin on this phone");
+                    "Starting server\u2026", controller == null ? "Jellyfin on this phone"
+                            : startupStep(controller.getStartupStage(), controller.getBootstrapProgressMessage(),
+                                    controller.getBootstrapProgressPercent()));
         } else if (isStopping) {
             showState(views, "Stopping", R.drawable.widget_chip_busy, "#C5E7FF",
-                    "Stopping server\u2026", "Jellyfin on this phone");
+                    "Stopping server\u2026", "Waiting for Jellyfin to close");
         } else if (isCrashed) {
             showState(views, "Problem", R.drawable.widget_chip_problem, "#FFDAD6",
                     "Server problem", "Tap to see what happened");
@@ -144,6 +149,23 @@ public class FishbowlWidgetProvider extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.widget_btn_web, piWeb);
 
         appWidgetManager.updateAppWidget(appWidgetId, views);
+    }
+
+    /** The step the server is on, worded as on the app's Home screen. */
+    static String startupStep(JellyfinController.StartupStage stage, String runtimeMessage, int runtimePercent) {
+        switch (stage) {
+            case STARTING_RUNTIME:
+                return runtimeMessage == null || runtimeMessage.isEmpty()
+                        ? "Starting runtime environment" : runtimeMessage + " (" + runtimePercent + "%)";
+            case LAUNCHING_SERVER:
+                return "Launching the server";
+            case WAITING_FOR_SERVER:
+                return "Waiting for port 8096";
+            case CHECKING_READINESS:
+                return "Checking the database";
+            default:
+                return "Jellyfin on this phone";
+        }
     }
 
     private static void showState(RemoteViews views, String chip, int chipBackground, String chipText,
