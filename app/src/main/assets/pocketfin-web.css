@@ -302,10 +302,19 @@ html select.emby-select-withcolor::picker(select) {
   border-radius: 16px;
   padding: 8px;
   max-height: 60vh;
+  /* as wide as its box; long names wrap instead of pushing the menu off the screen */
+  box-sizing: border-box;
+  width: anchor-size(width);
+  min-width: 0;
+  max-width: calc(100vw - 16px);
+  overflow-x: hidden;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
 
 html select.emby-select-withcolor > option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
