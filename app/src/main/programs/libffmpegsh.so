@@ -45,7 +45,7 @@ if [ $chip = 1 ]; then
         *tonemap*) ;;
         *)
             case ${probe%%,*} in
-                h264 | hevc) decoder=${probe%%,*}_mediacodec ;;
+                h264 | hevc | vp9 | av1) decoder=${probe%%,*}_mediacodec ;;
             esac
             ;;
     esac

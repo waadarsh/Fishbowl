@@ -1,5 +1,6 @@
 package com.fishbowl.app.ui
 
+import com.fishbowl.app.VideoSupport
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,7 @@ class SettingsUi {
     var permissions by mutableStateOf<Permissions?>(null)
     var accounts by mutableStateOf<List<Account>?>(null)
     var videoChip by mutableStateOf(false)
+    var videoFormats by mutableStateOf(emptyList<VideoSupport.Format>())
     var memoryProfile by mutableStateOf("auto")
     var memorySummary by mutableStateOf("")
 
