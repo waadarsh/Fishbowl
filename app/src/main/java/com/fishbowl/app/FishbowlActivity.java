@@ -3675,7 +3675,7 @@ public final class FishbowlActivity extends AppCompatActivity
     };
 
     private void updateChannelSelectionUI() {
-        settingsUi.setBeta(UpdateManager.CHANNEL_BETA.equals(UpdateManager.getInstance(this).getUpdateChannel()));
+        settingsUi.setBeta(UpdateManager.CHANNEL_BETA.equals(UpdateManager.getInstance(this).getUpdateChannel(this)));
     }
 
     private void refreshUpdateUI() {
