@@ -255,3 +255,30 @@ html .emby-input:focus, html .emby-textarea:focus, html .emby-select-withcolor:f
 .defaultCardBackground3 { background-color: #3a3f66 !important; }
 .defaultCardBackground4 { background-color: #2f3552 !important; }
 .defaultCardBackground5 { background-color: #573a5c !important; }
+
+/* The All / User / System switch above the activity table. */
+.MuiToggleButtonGroup-root {
+  border-radius: 28px !important;
+}
+
+.MuiToggleButtonGroup-root .MuiToggleButton-root {
+  text-transform: none !important;
+}
+
+.MuiToggleButtonGroup-root > .MuiToggleButton-root:first-child {
+  border-radius: 28px 0 0 28px !important;
+}
+
+.MuiToggleButtonGroup-root > .MuiToggleButton-root:last-child {
+  border-radius: 0 28px 28px 0 !important;
+}
+
+.MuiToggleButtonGroup-root .MuiToggleButton-root.Mui-selected {
+  background-color: #5e2c73 !important;
+  color: #f8d8ff !important;
+}
+
+/* Jellyfin makes a user's card as tall as its slot and adds a margin, which cuts off its bottom. */
+.localUsers .cardBox {
+  height: auto !important;
+}
