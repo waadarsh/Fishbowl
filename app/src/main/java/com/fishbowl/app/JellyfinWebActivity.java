@@ -516,24 +516,16 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
     public class FishbowlWebBridge {
         @android.webkit.JavascriptInterface
         public void notifyPasswordChanged(String username, String password) {
-            String currentUrl = (web != null) ? web.getUrl() : null;
-            if (!isLocalServiceUrl(currentUrl)) {
-                Log.w(TAG, "Rejected unauthorized FishbowlWebBridge call from origin: " + currentUrl);
-                return;
-            }
-            if (password != null && !password.trim().isEmpty()) {
-                String u = (username != null && !username.trim().isEmpty()) ? username.trim() : "";
-                if (u.isEmpty()) {
-                    java.util.List<com.fishbowl.app.JellyfinAccountManager.JellyfinUser> users =
-                            com.fishbowl.app.JellyfinAccountManager.getRegisteredUsers(JellyfinWebActivity.this);
-                    if (!users.isEmpty()) {
-                        u = users.get(0).username;
-                    }
+            if (password == null || password.trim().isEmpty()) return;
+            // The page calls this on the web view's own thread, where the page address cannot be read
+            handler.post(() -> {
+                String currentUrl = (web != null) ? web.getUrl() : null;
+                if (!isLocalServiceUrl(currentUrl)) {
+                    Log.w(TAG, "Rejected unauthorized FishbowlWebBridge call from origin: " + currentUrl);
+                    return;
                 }
-                if (!u.isEmpty()) {
-                    com.fishbowl.app.JellyfinAccountManager.storeKnownPassword(JellyfinWebActivity.this, u, password.trim());
-                }
-            }
+                WebPasswordCapture.remember(JellyfinWebActivity.this, username, password);
+            });
         }
     }
 
