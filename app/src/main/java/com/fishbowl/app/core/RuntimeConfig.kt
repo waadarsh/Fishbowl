@@ -4,8 +4,8 @@ package com.fishbowl.app.core
  * Immutable application-wide runtime and deployment configuration.
  */
 data class RuntimeConfig(
-    val appVersionName: String = "1.0.0",
-    val appVersionCode: Int = 1000099,
+    val appVersionName: String = "1.0.1-beta.1",
+    val appVersionCode: Int = 1000101,
     val isArm64Supported: Boolean = true,
     val defaultJellyfinPort: Int = 8096,
     val maxConcurrentServiceStarts: Int = 3,
