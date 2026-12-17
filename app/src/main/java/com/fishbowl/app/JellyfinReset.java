@@ -2,7 +2,6 @@ package com.fishbowl.app;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
-import android.os.Build;
 
 import java.io.File;
 import java.io.IOException;
@@ -66,17 +65,7 @@ final class JellyfinReset {
         return file.delete() || !file.exists();
     }
 
-    @SuppressLint("NewApi") // guarded below; 0 is the plain JVM of the unit tests
     private static boolean isLink(File file) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O || Build.VERSION.SDK_INT == 0) {
-            return Files.isSymbolicLink(file.toPath());
-        }
-        try { // Android 7: a link is a path that resolves somewhere else
-            File parent = file.getAbsoluteFile().getParentFile();
-            File here = parent == null ? file.getAbsoluteFile() : new File(parent.getCanonicalFile(), file.getName());
-            return !here.getCanonicalFile().equals(here);
-        } catch (IOException e) {
-            return true; // when unsure, do not walk into it
-        }
+        return Files.isSymbolicLink(file.toPath());
     }
 }

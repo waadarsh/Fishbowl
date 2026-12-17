@@ -43,7 +43,7 @@ android {
 
     defaultConfig {
         applicationId "dev.waadarsh.pocketfin"
-        minSdkVersion 24
+        minSdkVersion 29
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
         versionCode 1000002
         versionName "1.0.0-beta.2"
