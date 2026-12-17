@@ -95,6 +95,7 @@ internal fun UpdatePanel(ui: SettingsUi, actions: SettingsActions) {
                     )
                     Text(ui.updateSize, style = MaterialTheme.typography.labelLarge)
                 }
+                OutlinedButton(onClick = actions::cancelUpdate, Modifier.fillMaxWidth()) { Text("Cancel") }
             } else if (ui.updatePhase == UpdatePhase.VERIFYING) {
                 LinearWavyProgressIndicator(Modifier.fillMaxWidth())
             }

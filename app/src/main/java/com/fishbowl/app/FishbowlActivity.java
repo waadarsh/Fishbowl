@@ -2075,6 +2075,12 @@ public final class FishbowlActivity extends AppCompatActivity
     }
 
     @Override
+    public void cancelUpdate() {
+        settingsUi.setUpdateDetail("Cancelling\u2026");
+        UpdateManager.getInstance(this).cancelDownload();
+    }
+
+    @Override
     public void forceDownload() {
         if (forceDownloadAction != null) forceDownloadAction.run();
     }

@@ -29,6 +29,7 @@ public final class UpdateService extends Service {
     private static final String CHANNEL_RESULT = "pocketfin_update_result";
     private static final int PROGRESS_ID = 2003;
     private static final int RESULT_ID = 2004;
+    private static final String ACTION_CANCEL = "com.fishbowl.app.UPDATE_CANCEL";
     private static final long WAKE_LIMIT_MS = 60L * 60 * 1000;
 
     private static UpdateManager.UpdateListener watcher;
@@ -80,7 +81,10 @@ public final class UpdateService extends Service {
     }
 
     private static void changed(Context context, UpdateManager manager, UpdateManager.State state) {
-        if (state == UpdateManager.State.VERIFYING) {
+        if (manager.wasCancelled() && (state == UpdateManager.State.UPDATE_AVAILABLE
+                || state == UpdateManager.State.UP_TO_DATE)) {
+            stopWatching(manager);
+        } else if (state == UpdateManager.State.VERIFYING) {
             verifying = true;
             show(context, manager);
         } else if (state == UpdateManager.State.VERIFICATION_SUCCESSFUL) {
@@ -99,6 +103,10 @@ public final class UpdateService extends Service {
                 .setContentText(text)
                 .setAutoCancel(true)
                 .build());
+        stopWatching(manager);
+    }
+
+    private static void stopWatching(UpdateManager manager) {
         manager.removeListener(watcher);
         watcher = null;
         if (running != null) running.end();
@@ -108,6 +116,11 @@ public final class UpdateService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         createChannels(this);
         UpdateManager manager = UpdateManager.getInstance(this);
+        if (intent != null && ACTION_CANCEL.equals(intent.getAction())) {
+            manager.cancelDownload();
+            if (running == null) stopSelf();
+            return START_NOT_STICKY;
+        }
         // Must go to the foreground even if the download has already ended
         try {
             startForeground(PROGRESS_ID, progress(this, manager), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
@@ -159,7 +172,12 @@ public final class UpdateService extends Service {
                 .setOnlyAlertOnce(true)
                 .setProgress(100, percent, verifying)
                 .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE);
-        if (!verifying) builder.setContentText(percent + "%");
+        if (!verifying) {
+            builder.setContentText(percent + "%");
+            builder.addAction(R.drawable.ic_stop, "Cancel", PendingIntent.getService(context, 14,
+                    new Intent(context, UpdateService.class).setAction(ACTION_CANCEL),
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        }
         return builder.build();
     }
 

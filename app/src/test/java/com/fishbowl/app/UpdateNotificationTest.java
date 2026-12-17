@@ -6,7 +6,26 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.concurrent.atomic.AtomicBoolean;
+
 public class UpdateNotificationTest {
+
+    @Test
+    public void cancellingStopsTheCopy() throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        assertTrue(UpdateManager.copyUnlessCancelled(
+                new ByteArrayInputStream(new byte[20_000]), out, () -> false, copied -> {}));
+        assertEquals(20_000, out.size());
+
+        out.reset();
+        AtomicBoolean cancelled = new AtomicBoolean();
+        assertFalse(UpdateManager.copyUnlessCancelled(
+                new ByteArrayInputStream(new byte[20_000]), out, cancelled::get, copied -> cancelled.set(true)));
+        assertEquals(8192, out.size());
+    }
 
     @Test
     public void percentStaysInRange() {

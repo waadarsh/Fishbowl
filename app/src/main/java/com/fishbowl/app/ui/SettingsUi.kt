@@ -109,6 +109,7 @@ interface SettingsActions {
 
     fun setBetaChannel(beta: Boolean)
     fun runUpdateAction()
+    fun cancelUpdate()
     fun forceDownload()
     fun showCompatibility()
 
