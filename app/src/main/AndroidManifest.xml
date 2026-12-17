@@ -157,6 +157,11 @@
             android:exported="false" />
 
         <service
+            android:name="com.fishbowl.app.UpdateService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
+        <service
             android:name="com.fishbowl.app.FishbowlQuickSettingsTileService"
             android:label="@string/quick_settings_tile_label"
             android:icon="@drawable/ic_fishbowl_logo"

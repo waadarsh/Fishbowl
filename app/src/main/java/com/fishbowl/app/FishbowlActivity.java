@@ -158,6 +158,9 @@ public final class FishbowlActivity extends AppCompatActivity
 
     // State of the Compose Home screen and navigation bar
     private final HomeUi homeUi = new HomeUi();
+    /** Opens Settings at Software updates, for the download notification. */
+    static final String EXTRA_SHOW_UPDATES = "com.fishbowl.app.SHOW_UPDATES";
+
     private final SettingsUi settingsUi = new SettingsUi();
     private Runnable updateAction;
     private final ActivityUi activityUi = new ActivityUi();
@@ -476,6 +479,11 @@ public final class FishbowlActivity extends AppCompatActivity
             controller.reconcileStateAsync();
         }
         refreshUpdateUI();
+        if (getIntent() != null && getIntent().getBooleanExtra(EXTRA_SHOW_UPDATES, false)) {
+            getIntent().removeExtra(EXTRA_SHOW_UPDATES);
+            settingsUi.setShowUpdates(true);
+            selectTab(2);
+        }
         healthHandler.removeCallbacks(healthPollRunnable);
         healthHandler.post(healthPollRunnable);
         refreshPermissionsUI();
@@ -2064,6 +2072,12 @@ public final class FishbowlActivity extends AppCompatActivity
     @Override
     public void runUpdateAction() {
         if (updateAction != null) updateAction.run();
+    }
+
+    @Override
+    public void cancelUpdate() {
+        settingsUi.setUpdateDetail("Cancelling\u2026");
+        UpdateManager.getInstance(this).cancelDownload();
     }
 
     @Override
@@ -3669,112 +3683,93 @@ public final class FishbowlActivity extends AppCompatActivity
         UpdateManager.State state = manager.getCurrentState();
 
         int currentCode = manager.getCurrentVersionCode(this);
-        String currentName = manager.getCurrentVersionName(this);
-        String channel = manager.getUpdateChannel();
-        String channelLabel = UpdateManager.CHANNEL_BETA.equals(channel) ? "Beta Channel" : "Stable Channel";
-
-        StringBuilder sb = new StringBuilder();
-        sb.append("- Installed Build: v").append(currentName).append(" (Build ").append(currentCode).append(")\n");
-        sb.append("- Update Channel: ").append(channelLabel).append("\n");
-        if (manager.getLatestVersionCode() > 0) {
-            sb.append("- Latest on GitHub: v").append(manager.getLatestVersionName())
-              .append(" (Build ").append(manager.getLatestVersionCode()).append(")\n");
-        }
-        sb.append("\n");
-        String verInfo = sb.toString();
+        String installed = "Installed " + manager.getCurrentVersionName(this);
+        String latest = "Pocketfin " + manager.getLatestVersionName();
+        boolean newer = manager.getLatestVersionCode() > currentCode;
 
         updateChannelSelectionUI();
+        updateAction = null;
+        forceDownloadAction = null;
         settingsUi.setForceDownloadButton(null);
+        settingsUi.setUpdateButton(null);
+        settingsUi.setUpdateNotes(newer ? manager.getLatestReleaseNotes() : "");
 
         switch (state) {
             case IDLE:
-                settingsUi.setUpdateStatus(verInfo + "Status: Ready to check GitHub for updates.");
-                settingsUi.setUpdateButton("Check for updates");
-                updateAction = () -> manager.checkForUpdates(this, true);
+                showUpdate(UpdatePhase.IDLE, "Check for updates", installed);
+                offerUpdate("Check for updates", () -> manager.checkForUpdates(this, true));
                 break;
             case CHECKING:
-                settingsUi.setUpdateStatus(verInfo + "Checking GitHub releases for " + channelLabel + "...");
-                settingsUi.setUpdateButton(null);
+                showUpdate(UpdatePhase.CHECKING, "Checking\u2026", installed);
                 break;
             case UP_TO_DATE:
-                if (manager.getLatestVersionCode() > 0 && currentCode > manager.getLatestVersionCode()) {
-                    settingsUi.setUpdateStatus(verInfo + "Status: You are running an active development build (Build " + currentCode + "), which is newer than the latest GitHub release (Build " + manager.getLatestVersionCode() + ").");
-                } else if (manager.getLatestVersionCode() > 0 && currentCode == manager.getLatestVersionCode()) {
-                    settingsUi.setUpdateStatus(verInfo + "Status: You're running the latest official release for " + channelLabel + ".");
-                } else {
-                    settingsUi.setUpdateStatus(verInfo + "Status: Pocketfin is up to date.");
-                }
-                settingsUi.setUpdateButton("Check for updates");
-                updateAction = () -> manager.checkForUpdates(this, true);
+                showUpdate(UpdatePhase.IDLE, "You're up to date",
+                        manager.getLatestVersionCode() > 0 && currentCode > manager.getLatestVersionCode()
+                                ? installed + ", newer than the latest release" : installed);
+                offerUpdate("Check for updates", () -> manager.checkForUpdates(this, true));
                 if (!manager.getApkUrl().isEmpty()) {
-                    settingsUi.setForceDownloadButton("Force re-download (v" + manager.getLatestVersionName() + ")");
+                    settingsUi.setForceDownloadButton("Download " + manager.getLatestVersionName() + " again");
                     forceDownloadAction = () -> manager.startDownload(this);
                 }
                 break;
             case UPDATE_AVAILABLE:
-                settingsUi.setUpdateStatus(verInfo + "Status: Update Available! (v" + manager.getLatestVersionName() + ")\n\nWhat's new:\n" + manager.getLatestReleaseNotes());
-                settingsUi.setUpdateButton("Download update");
-                updateAction = () -> manager.startDownload(this);
+                showUpdate(UpdatePhase.IDLE, latest, "Update available. " + installed);
+                offerUpdate("Download update", () -> {
+                    // The address is not kept when the app is closed, so ask GitHub for it again
+                    if (manager.getApkUrl().isEmpty()) manager.checkForUpdates(this, true);
+                    else manager.startDownload(this);
+                });
                 break;
             case DOWNLOADING:
-                settingsUi.setUpdateStatus(verInfo + "Status: Downloading update...");
-                settingsUi.setUpdateButton(null);
-                break;
-            case DOWNLOAD_COMPLETE:
-                settingsUi.setUpdateStatus(verInfo + "Status: Update downloaded successfully.");
-                settingsUi.setUpdateButton("Verify and install");
-                updateAction = () -> manager.installUpdate(this);
+                showUpdate(UpdatePhase.DOWNLOADING, latest, "Downloading. You can leave this screen");
+                refreshUpdateProgress(manager.getDownloadedBytes(), manager.getTotalApkSize());
                 break;
             case VERIFYING:
-                settingsUi.setUpdateStatus(verInfo + "Status: Verifying SHA-256 package checksum...");
-                settingsUi.setUpdateButton(null);
+                showUpdate(UpdatePhase.VERIFYING, latest, "Checking the download");
                 break;
+            case DOWNLOAD_COMPLETE:
             case VERIFICATION_SUCCESSFUL:
-                settingsUi.setUpdateStatus(verInfo + "Status: Package verified and integrity confirmed.");
-                settingsUi.setUpdateButton("Install update");
-                updateAction = () -> manager.installUpdate(this);
-                break;
-            case VERIFICATION_FAILED:
-                settingsUi.setUpdateStatus(verInfo + "Status: Update verification failed (corrupt file).");
-                settingsUi.setUpdateButton("Retry download");
-                updateAction = () -> manager.startDownload(this);
+                showUpdate(UpdatePhase.IDLE, latest, "Downloaded and checked. Ready to install");
+                offerUpdate("Install update", () -> manager.installUpdate(this));
                 break;
             case PERMISSION_REQUIRED:
-                settingsUi.setUpdateStatus(verInfo + "Status: Permission to install unknown apps is required.");
-                settingsUi.setUpdateButton("Open settings");
-                updateAction = () -> manager.openInstallPermissionSettings(this);
+                showUpdate(UpdatePhase.IDLE, latest, "Allow Pocketfin to install apps, then come back");
+                offerUpdate("Open settings", () -> manager.openInstallPermissionSettings(this));
+                break;
+            case VERIFICATION_FAILED:
+                showUpdate(UpdatePhase.ERROR, "Couldn't verify the update", "The downloaded file was not right");
+                offerUpdate("Download again", () -> manager.startDownload(this));
                 break;
             case DOWNLOAD_FAILED:
-                settingsUi.setUpdateStatus(verInfo + "Status: Update download failed. Check network connection.");
-                settingsUi.setUpdateButton("Retry download");
-                updateAction = () -> manager.startDownload(this);
+                showUpdate(UpdatePhase.ERROR, "Download failed", "Check the connection and try again");
+                offerUpdate("Try again", () -> manager.startDownload(this));
                 break;
             case NETWORK_UNAVAILABLE:
-                settingsUi.setUpdateStatus(verInfo + "Status: Unable to reach GitHub or rate limit exceeded. Please check connection.");
-                settingsUi.setUpdateButton("Check for updates");
-                updateAction = () -> manager.checkForUpdates(this, true);
+                showUpdate(UpdatePhase.ERROR, "Couldn't reach GitHub", "Check the connection, or try again later");
+                offerUpdate("Try again", () -> manager.checkForUpdates(this, true));
                 break;
             case RELEASE_UNAVAILABLE:
-                settingsUi.setUpdateStatus(verInfo + "Status: No releases currently available for " + channelLabel + ".");
-                settingsUi.setUpdateButton("Check for updates");
-                updateAction = () -> manager.checkForUpdates(this, true);
+                showUpdate(UpdatePhase.IDLE, "No releases found", "Nothing is published on this channel");
+                offerUpdate("Check again", () -> manager.checkForUpdates(this, true));
                 break;
         }
     }
 
+    private void showUpdate(UpdatePhase phase, String title, String detail) {
+        settingsUi.setUpdatePhase(phase);
+        settingsUi.setUpdateTitle(title);
+        settingsUi.setUpdateDetail(detail);
+    }
+
+    private void offerUpdate(String label, Runnable action) {
+        settingsUi.setUpdateButton(label);
+        updateAction = action;
+    }
+
     private void refreshUpdateProgress(long downloaded, long total) {
-        UpdateManager manager = UpdateManager.getInstance(this);
-        String currentName = manager.getCurrentVersionName(this);
-        int currentCode = manager.getCurrentVersionCode(this);
-        String channel = manager.getUpdateChannel();
-        String channelLabel = UpdateManager.CHANNEL_BETA.equals(channel) ? "Beta Channel" : "Stable Channel";
-        String verInfo = "- Installed: v" + currentName + " (" + currentCode + ") - " + channelLabel + "\n\n";
-
-        long downloadedMb = downloaded / (1024 * 1024);
-        long totalMb = total / (1024 * 1024);
-        int percent = total > 0 ? (int) ((downloaded * 100) / total) : 0;
-
-        settingsUi.setUpdateStatus(verInfo + "Downloading update: Pocketfin v" + manager.getLatestVersionName() + "\n" + percent + "%\nProgress: " + downloadedMb + " MB / " + totalMb + " MB");
+        settingsUi.setUpdateProgress(total > 0 ? Math.min(1f, (float) downloaded / total) : 0f);
+        long mb = 1024 * 1024;
+        settingsUi.setUpdateSize(total > 0 ? downloaded / mb + " of " + total / mb + " MB" : "");
     }
 
     private String readFirstLine(File f) {

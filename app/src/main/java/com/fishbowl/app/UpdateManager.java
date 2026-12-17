@@ -27,7 +27,11 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
+import java.util.function.BooleanSupplier;
+import java.util.function.LongConsumer;
 import java.net.URL;
 import java.security.MessageDigest;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -48,6 +52,8 @@ public final class UpdateManager {
     private static final String KEY_LAST_CHECK = "last_check_timestamp";
     private static final String KEY_LATEST_VER_CODE = "latest_version_code";
     private static final String KEY_LATEST_VER_NAME = "latest_version_name";
+    private static final String KEY_READY_CODE = "ready_version_code";
+    private static final String KEY_READY_SIZE = "ready_apk_size";
     private static final String KEY_UPDATE_CHANNEL = "update_channel";
     public static final String CHANNEL_STABLE = "stable";
     public static final String CHANNEL_BETA = "beta";
@@ -103,11 +109,23 @@ public final class UpdateManager {
     private long downloadedBytes = 0;
     private File downloadedApkFile;
     private boolean isDownloading = false;
+    private volatile boolean cancelRequested;
 
     private UpdateManager(Context context) {
         this.prefs = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         this.latestVersionCode = prefs.getInt(KEY_LATEST_VER_CODE, -1);
         this.latestVersionName = prefs.getString(KEY_LATEST_VER_NAME, "");
+        restoreReadyDownload(context.getApplicationContext());
+    }
+
+    /** A checked download outlives the app being closed, until it is installed. */
+    private void restoreReadyDownload(Context context) {
+        int code = prefs.getInt(KEY_READY_CODE, -1);
+        if (code <= 0 || context == null || code <= getCurrentVersionCode(context)) return;
+        File apk = new File(new File(context.getCacheDir(), "updates"), "Pocketfin-update.apk");
+        if (apk.length() != prefs.getLong(KEY_READY_SIZE, -1)) return;
+        downloadedApkFile = apk;
+        currentState = State.VERIFICATION_SUCCESSFUL;
     }
 
     public static synchronized UpdateManager getInstance(Context context) {
@@ -212,7 +230,20 @@ public final class UpdateManager {
         }
     }
 
+    /** Whether a check must leave a download that is running, or ready to install, as it is. */
+    static boolean keepsDownload(boolean downloading, State state, boolean forced) {
+        return downloading || (!forced
+                && (state == State.VERIFICATION_SUCCESSFUL || state == State.PERMISSION_REQUIRED));
+    }
+
     public void checkForUpdates(Context context, boolean forceCheck) {
+        if (keepsDownload(isDownloading, getCurrentState(), forceCheck)) {
+            // Back from allowing installs: offer the install again
+            if (getCurrentState() == State.PERMISSION_REQUIRED) {
+                notifyStateChanged(State.VERIFICATION_SUCCESSFUL);
+            }
+            return;
+        }
         long lastCheck = prefs.getLong(KEY_LAST_CHECK, 0);
         long now = System.currentTimeMillis();
 
@@ -472,6 +503,16 @@ public final class UpdateManager {
         }
 
         isDownloading = true;
+        cancelRequested = false;
+        prefs.edit().remove(KEY_READY_CODE).remove(KEY_READY_SIZE).apply();
+        synchronized (this) {
+            downloadedBytes = 0;
+        }
+        try {
+            UpdateService.track(context, this);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not start the download notification: " + e.getMessage());
+        }
         notifyStateChanged(State.DOWNLOADING);
 
         executor.execute(() -> {
@@ -500,25 +541,23 @@ public final class UpdateManager {
                     in = new BufferedInputStream(conn.getInputStream());
                     out = new FileOutputStream(downloadedApkFile);
 
-                    byte[] buffer = new byte[8192];
-                    int read;
-                    long downloaded = 0;
-                    while ((read = in.read(buffer)) != -1) {
-                        out.write(buffer, 0, read);
-                        downloaded += read;
-                        notifyProgress(downloaded, totalSize);
-                    }
-                    out.flush();
+                    boolean complete = copyUnlessCancelled(in, out, () -> cancelRequested,
+                            downloaded -> notifyProgress(downloaded, totalSize));
                     out.close();
                     in.close();
 
-                    verifyAndInstall(context);
+                    if (complete) verifyAndInstall(context);
+                    else discardCancelled(context);
                 } else {
                     notifyStateChanged(State.DOWNLOAD_FAILED);
                 }
             } catch (Exception e) {
-                Log.e(TAG, "Error downloading update", e);
-                notifyStateChanged(State.DOWNLOAD_FAILED);
+                if (cancelRequested) {
+                    discardCancelled(context);
+                } else {
+                    Log.e(TAG, "Error downloading update", e);
+                    notifyStateChanged(State.DOWNLOAD_FAILED);
+                }
             } finally {
                 isDownloading = false;
                 try { if (out != null) out.close(); } catch (Exception ignored) {}
@@ -526,6 +565,41 @@ public final class UpdateManager {
                 if (conn != null) conn.disconnect();
             }
         });
+    }
+
+    /** Stops the download that is running. The part already fetched is thrown away. */
+    public synchronized void cancelDownload() {
+        if (isDownloading) cancelRequested = true;
+    }
+
+    boolean wasCancelled() {
+        return cancelRequested;
+    }
+
+    /** Copies the download, returning false as soon as it is cancelled. */
+    static boolean copyUnlessCancelled(InputStream in, OutputStream out, BooleanSupplier cancelled,
+            LongConsumer progress) throws IOException {
+        byte[] buffer = new byte[8192];
+        int read;
+        long copied = 0;
+        while (!cancelled.getAsBoolean()) {
+            read = in.read(buffer);
+            if (read == -1) {
+                out.flush();
+                return true;
+            }
+            out.write(buffer, 0, read);
+            copied += read;
+            progress.accept(copied);
+        }
+        return false;
+    }
+
+    private void discardCancelled(Context context) {
+        cleanCachedApk(context);
+        isDownloading = false;
+        notifyStateChanged(latestVersionCode > getCurrentVersionCode(context)
+                ? State.UPDATE_AVAILABLE : State.UP_TO_DATE);
     }
 
     private void verifyAndInstall(Context context) {
@@ -632,6 +706,8 @@ public final class UpdateManager {
             } catch (PackageManager.NameNotFoundException ignored) {}
 
             Log.i(TAG, "Package archive structural, identity, and signature verification succeeded for " + archiveInfo.packageName);
+            prefs.edit().putInt(KEY_READY_CODE, archiveInfo.versionCode)
+                    .putLong(KEY_READY_SIZE, downloadedApkFile.length()).apply();
             notifyStateChanged(State.VERIFICATION_SUCCESSFUL);
 
         } catch (Throwable t) {
