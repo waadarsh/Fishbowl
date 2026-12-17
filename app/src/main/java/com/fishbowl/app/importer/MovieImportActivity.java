@@ -1,19 +1,6 @@
 package com.fishbowl.app.importer;
 
-import com.fishbowl.app.ui.ButtonBlock;
-import com.fishbowl.app.ui.ButtonKind;
-import com.fishbowl.app.ui.FieldBlock;
-import com.fishbowl.app.ui.ImportEntry;
-import com.fishbowl.app.ui.ImporterActions;
-import com.fishbowl.app.ui.ImporterUi;
-import com.fishbowl.app.ui.ImporterViews;
-import com.fishbowl.app.ui.PocketfinDialog;
-import com.fishbowl.app.ui.PocketfinDialogKt;
-import com.fishbowl.app.ui.ProgressBlock;
-import com.fishbowl.app.ui.ScanItem;
-import com.fishbowl.app.ui.TextBlock;
-import com.fishbowl.app.ui.Tone;
-import android.app.Dialog;
+import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.graphics.Color;
@@ -22,13 +9,13 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.StatFs;
 import android.provider.MediaStore;
-import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
-import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
@@ -37,45 +24,71 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.fishbowl.app.MediaStorageManager;
 import com.fishbowl.app.StorageDriveHelper;
+import com.fishbowl.app.ui.ButtonKind;
+import com.fishbowl.app.ui.ImportEntry;
+import com.fishbowl.app.ui.ImportPage;
+import com.fishbowl.app.ui.ImporterActions;
+import com.fishbowl.app.ui.ImporterUi;
+import com.fishbowl.app.ui.ImporterViews;
+import com.fishbowl.app.ui.PocketfinDialog;
+import com.fishbowl.app.ui.PocketfinDialogKt;
+import com.fishbowl.app.ui.ResultGroup;
+import com.fishbowl.app.ui.ResultRow;
+import com.fishbowl.app.ui.ReviewEntry;
+import com.fishbowl.app.ui.Ticked;
+import com.fishbowl.app.ui.Tone;
 
 import java.io.File;
-import java.io.IOException;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Date;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * Dedicated Media Importer Activity (Movies & TV Shows).
- * Harmonized with Fishbowl Pixel Dark UI tokens, pinned header bar,
- * real-time Season/Episode detection, MOVE (cut & delete) operations,
- * and live source-to-destination path tracking.
- */
+/** The media importer: find videos, choose them, check their names, then copy or move them. */
 public final class MovieImportActivity extends AppCompatActivity implements ImporterActions {
 
-    private static final String TAG = "MovieImportActivity";
+    private static final MovieImportManager.ConflictStrategy[] CONFLICTS = {
+            MovieImportManager.ConflictStrategy.SKIP,
+            MovieImportManager.ConflictStrategy.KEEP_BOTH,
+            MovieImportManager.ConflictStrategy.REPLACE,
+    };
 
+    /** The import in progress or just ended. Kept here so that it outlives this screen. */
+    private static BatchImport batch;
+    private static boolean batchWasMove;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-    private final ExecutorService backgroundExecutor = Executors.newCachedThreadPool();
+    private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor();
 
     private MovieImportJournal journal;
     private MovieImportManager importManager;
     private DownloadDetectionManager detectionManager;
     private final ImporterUi ui = new ImporterUi();
-    private final java.util.Map<String, ScannedVideoItem> scanned = new java.util.LinkedHashMap<>();
-    private TmdbMetadataProvider metadataProvider;
 
+    private final List<ImportPlanner.Item> found = new ArrayList<>();
+    private final Set<String> selected = new HashSet<>();
+    private final Set<String> openRows = new HashSet<>();
+    private final Set<String> openGroups = new HashSet<>();
+    /** The files under each name on the review page. */
+    private final Map<String, List<ImportPlanner.Item>> reviewing = new LinkedHashMap<>();
+    /** Counts searches, so that a late result from an earlier one is ignored. */
+    private int search;
 
-    // Pickers
-    private final ActivityResultLauncher<String[]> videoFilePickerLauncher =
-            registerForActivityResult(new ActivityResultContracts.OpenDocument(), uri -> {
-                if (uri != null) {
-                    handlePickedVideoUri(uri);
-                }
+    private final ActivityResultLauncher<String[]> filesPicker =
+            registerForActivityResult(new ActivityResultContracts.OpenMultipleDocuments(), uris -> {
+                if (uris != null && !uris.isEmpty()) addChosenFiles(uris);
+            });
+
+    private final ActivityResultLauncher<Uri> folderPicker =
+            registerForActivityResult(new ActivityResultContracts.OpenDocumentTree(), uri -> {
+                if (uri != null) scanChosenFolder(uri);
             });
 
     @Override
@@ -85,16 +98,28 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
         journal = MovieImportJournal.getInstance(this);
         importManager = MovieImportManager.getInstance(this);
         detectionManager = DownloadDetectionManager.getInstance(this);
-        metadataProvider = new TmdbMetadataProvider();
 
         configureSystemBars();
         setContentView(buildRootLayout());
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                back();
+            }
+        });
 
-        // Handle incoming review intent if opened from download notification
-        handleIncomingIntent(getIntent());
+        if (batch == null || batch.isFinished()) {
+            handleIncomingIntent(getIntent());
+        }
+    }
 
-        // Auto scan downloads on opening
-        scanDownloadsDirectory();
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Also reconnects a screen that another one, opened from a notification, had replaced.
+        if (batch != null && ui.getPage() != ImportPage.RESULTS && ui.getPage() != ImportPage.REVIEW) {
+            watchBatch();
+        }
     }
 
     @Override
@@ -104,12 +129,10 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
         handleIncomingIntent(intent);
     }
 
+    /** A download the app told the user about. */
     private void handleIncomingIntent(Intent intent) {
-        if (intent == null) return;
-        Uri uri = intent.getData();
-        if (uri != null) {
-            handlePickedVideoUri(uri);
-        }
+        if (intent == null || intent.getData() == null || (batch != null && !batch.isFinished())) return;
+        addChosenFiles(Collections.singletonList(intent.getData()));
     }
 
     private void configureSystemBars() {
@@ -124,12 +147,20 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
     }
 
     private View buildRootLayout() {
-        ui.setMoviesDir(MediaStorageManager.getInstance(this).getMoviesDir().getAbsolutePath());
-        ui.setTvDir(MediaStorageManager.getInstance(this).getTvDir().getAbsolutePath());
+        ui.setMoviesDir(moviesDir().getAbsolutePath());
+        ui.setTvDir(tvDir().getAbsolutePath());
         ui.setDetect(detectionManager.isDetectionEnabled());
         ui.setKeepScreenOn(detectionManager.isKeepScreenOnEnabled());
         refreshHistoryUI();
         return ImporterViews.importer(this, ui, this);
+    }
+
+    private File moviesDir() {
+        return MediaStorageManager.getInstance(this).getMoviesDir();
+    }
+
+    private File tvDir() {
+        return MediaStorageManager.getInstance(this).getTvDir();
     }
 
     // -- Screen actions --------------------------------------------------------
@@ -140,14 +171,23 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
     }
 
     @Override
-    public void chooseVideo() {
-        String[] mimeTypes = {"video/*", "application/x-matroska", "application/octet-stream"};
-        videoFilePickerLauncher.launch(mimeTypes);
-    }
-
-    @Override
-    public void scanDownloads() {
-        scanDownloadsDirectory();
+    public void back() {
+        switch (ui.getPage()) {
+            case RESULTS:
+                search++;
+                ui.setPage(ImportPage.SOURCE);
+                break;
+            case REVIEW:
+                showResults();
+                ui.setPage(ImportPage.RESULTS);
+                break;
+            case DONE:
+                done();
+                break;
+            default:
+                // Leaving while importing is allowed; the import carries on.
+                finish();
+        }
     }
 
     @Override
@@ -160,15 +200,6 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
     public void setKeepScreenOn(boolean on) {
         detectionManager.setKeepScreenOnEnabled(on);
         ui.setKeepScreenOn(on);
-        Toast.makeText(this, on ? "Screen will stay awake during imports" : "Screen wake lock disabled", Toast.LENGTH_SHORT).show();
-    }
-
-    @Override
-    public void review(String key) {
-        ScannedVideoItem item = scanned.get(key);
-        if (item == null) return;
-        MovieFilenameParser.ParsedMovie parsed = MovieFilenameParser.parse(item.filename);
-        showConfirmationDialog(item.uri, item.filename, MovieMetadata.fromParsed(parsed), key);
     }
 
     @Override
@@ -176,12 +207,6 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
         journal.clearHistory();
         refreshHistoryUI();
     }
-
-
-
-
-
-
 
     private void refreshHistoryUI() {
         List<ImportEntry> out = new ArrayList<>();
@@ -200,538 +225,452 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
         ui.setHistory(out);
     }
 
+    // -- Finding videos --------------------------------------------------------
 
-    // -- Mode A: File Picking --------------------------------------------------
-
-    private void handlePickedVideoUri(Uri uri) {
-        String filename = resolveFilename(uri);
-        MovieFilenameParser.ParsedMovie parsed = MovieFilenameParser.parse(filename);
-        MovieMetadata metadata = MovieMetadata.fromParsed(parsed);
-
-        showConfirmationDialog(uri, filename, metadata, null);
+    @Override
+    public void scanDownloads() {
+        scanFolder(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Downloads");
     }
 
-    private String resolveFilename(Uri uri) {
+    @Override
+    public void chooseFolder() {
+        folderPicker.launch(null);
+    }
+
+    @Override
+    public void chooseFiles() {
+        filesPicker.launch(new String[]{"video/*", "application/x-matroska", "application/octet-stream"});
+    }
+
+    private void scanChosenFolder(Uri tree) {
+        String path = StorageDriveHelper.resolveTreeUriToPath(this, tree);
+        if (path == null || path.isEmpty() || !new File(path).isDirectory()) {
+            showMessage("That folder cannot be read", "Choose a folder on the phone or its memory card.");
+            return;
+        }
+        scanFolder(new File(path), path);
+    }
+
+    private void showMessage(String title, String message) {
+        PocketfinDialog dialog = new PocketfinDialog(this).title(title);
+        dialog.text(message);
+        dialog.button("OK", ButtonKind.PRIMARY).show();
+    }
+
+    private void scanFolder(File folder, String name) {
+        MediaStorageManager storage = MediaStorageManager.getInstance(this);
+        if (!storage.hasStoragePermission()) {
+            showMessage("Storage access needed", "Allow access to all files in Media storage, then try again.");
+            return;
+        }
+        clearResults(name);
+        ui.setSearching(true);
+        final int ticket = search;
+        List<File> library = Arrays.asList(storage.getMediaRoot(), moviesDir(), tvDir());
+        File movies = moviesDir();
+        File tv = tvDir();
+        backgroundExecutor.execute(() -> {
+            ImportPlanner.Scan scan = ImportPlanner.scan(folder, library, movies, tv, journal::isAlreadyImported);
+            mainHandler.post(() -> {
+                if (ticket != search) return;
+                String left = scan.alreadyImported == 0 ? ""
+                        : scan.alreadyImported + " already in your library " + (scan.alreadyImported == 1 ? "was" : "were") + " left out.";
+                showFound(scan.items, scan.items.isEmpty() ? ("No new videos over 20 MB here. " + left).trim() : left);
+            });
+        });
+    }
+
+    private void addChosenFiles(List<Uri> uris) {
+        clearResults("Chosen files");
+        ui.setSearching(true);
+        final int ticket = search;
+        backgroundExecutor.execute(() -> {
+            List<ImportPlanner.Item> items = new ArrayList<>();
+            int unsupported = 0;
+            for (Uri uri : uris) {
+                ImportPlanner.Item item = describe(uri);
+                if (MovieFilenameParser.isSupportedMediaExtension(MovieImportManager.getFileExtension(item.name))) {
+                    items.add(item);
+                } else {
+                    unsupported++;
+                }
+            }
+            final int left = unsupported;
+            mainHandler.post(() -> {
+                if (ticket != search) return;
+                showFound(items, left == 0 ? "" : left + " not a supported video format.");
+            });
+        });
+    }
+
+    private ImportPlanner.Item describe(Uri uri) {
         String name = null;
+        long size = 0;
+        long modified = 0;
+        String path = "file".equalsIgnoreCase(uri.getScheme()) ? uri.getPath() : "";
         if ("content".equalsIgnoreCase(uri.getScheme())) {
             try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
                 if (cursor != null && cursor.moveToFirst()) {
                     int nameIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME);
-                    if (nameIndex != -1) {
-                        name = cursor.getString(nameIndex);
-                    }
+                    int sizeIndex = cursor.getColumnIndex(MediaStore.MediaColumns.SIZE);
+                    if (nameIndex != -1) name = cursor.getString(nameIndex);
+                    if (sizeIndex != -1) size = cursor.getLong(sizeIndex);
                 }
             } catch (Throwable ignored) {}
+        } else if (path != null) {
+            File file = new File(path);
+            size = file.length();
+            modified = file.lastModified();
         }
         if (name == null) {
-            String path = uri.getPath();
-            if (path != null) {
-                int cut = path.lastIndexOf('/');
-                if (cut != -1) name = path.substring(cut + 1);
+            String last = uri.getLastPathSegment();
+            name = last == null ? "media.mkv" : last.substring(last.lastIndexOf('/') + 1);
+        }
+        return ImportPlanner.item(uri.toString(), name, path, size, modified);
+    }
+
+    private void clearResults(String sourceName) {
+        search++;
+        found.clear();
+        selected.clear();
+        openRows.clear();
+        openGroups.clear();
+        ui.setSourceName(sourceName);
+        ui.setResultNote("");
+        ui.setSearching(false);
+        showResults();
+        ui.setPage(ImportPage.RESULTS);
+    }
+
+    private void showFound(List<ImportPlanner.Item> items, String note) {
+        found.addAll(items);
+        for (ImportPlanner.Item item : items) selected.add(item.uri);
+        List<ImportPlanner.Group> groups = ImportPlanner.group(found);
+        if (groups.size() == 1) openGroups.add(groups.get(0).id);
+        ui.setSearching(false);
+        ui.setResultNote(note);
+        showResults();
+    }
+
+    // -- Choosing --------------------------------------------------------------
+
+    private void showResults() {
+        List<ResultGroup> out = new ArrayList<>();
+        for (ImportPlanner.Group group : ImportPlanner.group(found)) {
+            List<ResultRow> rows = new ArrayList<>();
+            int ticked = 0;
+            for (ImportPlanner.Item item : group.items) {
+                boolean checked = selected.contains(item.uri);
+                if (checked) ticked++;
+                String label = item.tv
+                        ? String.format(Locale.ROOT, "Episode %d", item.episode)
+                        : item.title + (item.year > 0 ? " (" + item.year + ")" : "");
+                String date = ImportPlanner.date(item.modifiedMs, Locale.getDefault());
+                rows.add(new ResultRow(item.uri, label,
+                        MediaStorageManager.formatBytes(item.size) + (date.isEmpty() ? "" : " · " + date),
+                        checked, openRows.contains(item.uri),
+                        item.path.isEmpty() ? item.name : item.path,
+                        ImportPlanner.destination(item, moviesDir(), tvDir()).getAbsolutePath()));
+            }
+            String noun = group.tv ? "episode" : "movie";
+            String detail = rows.size() + " " + noun + (rows.size() == 1 ? "" : "s") + " · "
+                    + MediaStorageManager.formatBytes(group.bytes());
+            Ticked state = ticked == 0 ? Ticked.NONE : ticked == rows.size() ? Ticked.ALL : Ticked.SOME;
+            out.add(new ResultGroup(group.id, group.title, detail, state, openGroups.contains(group.id), rows));
+        }
+        ui.setGroups(out);
+        showSelection();
+    }
+
+    private List<ImportPlanner.Item> chosen() {
+        List<ImportPlanner.Item> chosen = new ArrayList<>();
+        for (ImportPlanner.Group group : ImportPlanner.group(found)) {
+            for (ImportPlanner.Item item : group.items) {
+                if (selected.contains(item.uri)) chosen.add(item);
             }
         }
-        return name != null && !name.isEmpty() ? name : "media.mkv";
+        return chosen;
     }
 
-    // -- Mode B: Scan Downloads Folder -----------------------------------------
-
-    private void scanDownloadsDirectory() {
-        scanned.clear();
-        ui.setFound(new ArrayList<>());
-        ui.setScanMessage("Scanning Downloads folder for video files...");
-
-        backgroundExecutor.execute(() -> {
-            List<ScannedVideoItem> rawItems = new ArrayList<>();
-
-            String moviesLibPath = MediaStorageManager.getInstance(this).getMoviesDir().getAbsolutePath();
-            String tvLibPath = MediaStorageManager.getInstance(this).getTvDir().getAbsolutePath();
-            String fishbowlRoot = MediaStorageManager.getInstance(this).getMediaRoot().getAbsolutePath();
-
-            // 1. Scan /storage/emulated/0/Download directly and common download subfolders
-            File downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-            List<File> scanFolders = new ArrayList<>();
-            if (downloadDir != null && downloadDir.exists() && downloadDir.canRead()) {
-                scanFolders.add(downloadDir);
-                File[] subdirs = downloadDir.listFiles(File::isDirectory);
-                if (subdirs != null) {
-                    for (File sub : subdirs) {
-                        if (!sub.getName().startsWith(".")) {
-                            scanFolders.add(sub);
-                        }
-                    }
-                }
-            }
-            // Also check /storage/emulated/0/Subtitles folder
-            File subtitlesDir = new File(Environment.getExternalStorageDirectory(), "Subtitles");
-            if (subtitlesDir.exists() && subtitlesDir.canRead()) {
-                scanFolders.add(subtitlesDir);
-                File[] subSubs = subtitlesDir.listFiles(File::isDirectory);
-                if (subSubs != null) {
-                    for (File s : subSubs) {
-                        if (!s.getName().startsWith(".")) {
-                            scanFolders.add(s);
-                        }
-                    }
-                }
-            }
-
-            for (File folder : scanFolders) {
-                File[] files = folder.listFiles();
-                if (files == null) continue;
-                for (File f : files) {
-                    if (f.isFile() && StorageDriveHelper.isVideoFile(f.getName())) {
-                        if (f.length() > 20 * 1024 * 1024L) { // Min 20MB
-                            String absPath = f.getAbsolutePath();
-                            // NEVER scan inside library folders!
-                            if (absPath.startsWith(fishbowlRoot) || absPath.startsWith(moviesLibPath) || absPath.startsWith(tvLibPath) || absPath.contains("/PocketfinMedia/")) {
-                                continue;
-                            }
-                            Uri uri = Uri.fromFile(f);
-                            if (!journal.isAlreadyImported(f.getName(), uri.toString(), absPath)) {
-                                rawItems.add(new ScannedVideoItem(uri, f.getName(), absPath, f.length(), f.lastModified()));
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 2. Query MediaStore.Video for any other accessible downloads
-            try {
-                String[] proj = {
-                        MediaStore.Video.Media._ID,
-                        MediaStore.Video.Media.DISPLAY_NAME,
-                        MediaStore.Video.Media.DATA,
-                        MediaStore.Video.Media.SIZE,
-                        MediaStore.Video.Media.DATE_MODIFIED
-                };
-                try (Cursor cursor = getContentResolver().query(
-                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                        proj, null, null,
-                        MediaStore.Video.Media.DATE_MODIFIED + " DESC")) {
-
-                    if (cursor != null && cursor.moveToFirst()) {
-                        do {
-                            long id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID));
-                            String name = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME));
-                            String dataPath = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATA));
-                            long size = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Video.Media.SIZE));
-                            long date = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DATE_MODIFIED)) * 1000L;
-
-                            if (name != null && size > 20 * 1024 * 1024L && StorageDriveHelper.isVideoFile(name)) {
-                                // CRITICAL: Skip if dataPath is inside PocketfinMedia / Movies / TV library
-                                if (dataPath != null && !dataPath.isEmpty()) {
-                                    if (dataPath.startsWith(fishbowlRoot) || dataPath.startsWith(moviesLibPath) || dataPath.startsWith(tvLibPath) || dataPath.contains("/PocketfinMedia/")) {
-                                        continue;
-                                    }
-                                    File checkFile = new File(dataPath);
-                                    if (!checkFile.exists() || checkFile.length() < 20 * 1024 * 1024L) {
-                                        continue; // File was moved or deleted
-                                    }
-                                }
-
-                                boolean exists = false;
-                                for (ScannedVideoItem existing : rawItems) {
-                                    if (name.equalsIgnoreCase(existing.filename) || (dataPath != null && dataPath.equalsIgnoreCase(existing.directPath))) {
-                                        exists = true;
-                                        break;
-                                    }
-                                }
-                                if (!exists) {
-                                    Uri uri = Uri.withAppendedPath(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, String.valueOf(id));
-                                    if (!journal.isAlreadyImported(name, uri.toString(), dataPath)) {
-                                        rawItems.add(new ScannedVideoItem(uri, name, dataPath != null ? dataPath : "", size, date));
-                                    }
-                                }
-                            }
-                        } while (cursor.moveToNext() && rawItems.size() < 40);
-                    }
-                }
-            } catch (Throwable t) {
-                Log.w(TAG, "MediaStore scan error: " + t.getMessage());
-            }
-
-            // 3. Final safety filter: remove any items where source destination is already inside library or identical
-            List<ScannedVideoItem> filtered = new ArrayList<>();
-            for (ScannedVideoItem item : rawItems) {
-                if (item.directPath != null && !item.directPath.isEmpty()) {
-                    String normPath = item.directPath.toLowerCase(Locale.ROOT);
-                    if (normPath.startsWith(fishbowlRoot.toLowerCase(Locale.ROOT)) ||
-                        normPath.startsWith(moviesLibPath.toLowerCase(Locale.ROOT)) ||
-                        normPath.startsWith(tvLibPath.toLowerCase(Locale.ROOT)) ||
-                        normPath.contains("/fishbowlmedia")) {
-                        continue;
-                    }
-                }
-                MovieFilenameParser.ParsedMovie p = MovieFilenameParser.parse(item.filename);
-                String rootDest = p.mediaType == MovieFilenameParser.MediaType.TV_SHOW ? tvLibPath : moviesLibPath;
-                String destPath = rootDest + "/" + p.proposedRelativePath;
-                if (destPath.equalsIgnoreCase(item.directPath)) {
-                    continue; // Already at destination!
-                }
-                if (journal.isAlreadyImported(item.filename, item.uri.toString(), item.directPath)) {
-                    continue; // Already imported according to journal!
-                }
-                // Check if target file already exists in library on disk
-                File rootDir = new File(rootDest);
-                File destFile = new File(destPath);
-                boolean isDestContained = false;
-                try {
-                    String canonicalBase = rootDir.getCanonicalPath();
-                    if (!canonicalBase.endsWith(File.separator)) canonicalBase += File.separator;
-                    isDestContained = destFile.getCanonicalPath().startsWith(canonicalBase);
-                } catch (IOException ignored) {}
-                if (!isDestContained) {
-                    continue;
-                }
-                if (destFile.exists() && destFile.length() > 0) {
-                    continue; // Already imported and present in Jellyfin library!
-                }
-                // Check if movie directory already exists in library with valid video
-                if (p.mediaType == MovieFilenameParser.MediaType.MOVIE && p.title != null && !p.title.isEmpty()) {
-                    File moviesRoot = new File(moviesLibPath);
-                    File movieFolder = new File(moviesLibPath, p.proposedFolderName);
-                    boolean isFolderContained = false;
-                    try {
-                        String canonicalBase = moviesRoot.getCanonicalPath();
-                        if (!canonicalBase.endsWith(File.separator)) canonicalBase += File.separator;
-                        isFolderContained = movieFolder.getCanonicalPath().startsWith(canonicalBase);
-                    } catch (IOException ignored) {}
-                    if (isFolderContained && movieFolder.exists() && movieFolder.isDirectory()) {
-                        File[] existingVideos = movieFolder.listFiles((dir, name) -> StorageDriveHelper.isVideoFile(name));
-                        if (existingVideos != null && existingVideos.length > 0) {
-                            continue; // Movie already exists in library!
-                        }
-                    }
-                }
-                filtered.add(item);
-            }
-
-            mainHandler.post(() -> renderScannedItems(filtered));
-        });
+    private void showSelection() {
+        List<ImportPlanner.Item> chosen = chosen();
+        ui.setSelectedCount(chosen.size());
+        ui.setSelection(chosen.size() + " selected · " + MediaStorageManager.formatBytes(ImportPlanner.bytes(chosen)));
     }
 
-    private static final class ScannedVideoItem {
-        final Uri uri;
-        final String filename;
-        final String directPath;
-        final long lengthBytes;
-        final long lastModifiedMs;
+    @Override
+    public void setChecked(String key, boolean on) {
+        if (on) selected.add(key); else selected.remove(key);
+        showResults();
+    }
 
-        ScannedVideoItem(Uri uri, String filename, String directPath, long lengthBytes, long lastModifiedMs) {
-            this.uri = uri;
-            this.filename = filename;
-            this.directPath = directPath;
-            this.lengthBytes = lengthBytes;
-            this.lastModifiedMs = lastModifiedMs;
+    @Override
+    public void setGroupChecked(String id, boolean on) {
+        for (ImportPlanner.Group group : ImportPlanner.group(found)) {
+            if (!group.id.equals(id)) continue;
+            for (ImportPlanner.Item item : group.items) {
+                if (on) selected.add(item.uri); else selected.remove(item.uri);
+            }
+        }
+        showResults();
+    }
+
+    @Override
+    public void setAllChecked(boolean on) {
+        selected.clear();
+        if (on) for (ImportPlanner.Item item : found) selected.add(item.uri);
+        showResults();
+    }
+
+    @Override
+    public void toggleGroup(String id) {
+        if (!openGroups.remove(id)) openGroups.add(id);
+        showResults();
+    }
+
+    @Override
+    public void toggleRow(String key) {
+        if (!openRows.remove(key)) openRows.add(key);
+        showResults();
+    }
+
+    // -- Reviewing -------------------------------------------------------------
+
+    @Override
+    public void review() {
+        reviewing.clear();
+        int number = 0;
+        Map<String, String> ids = new LinkedHashMap<>();
+        for (ImportPlanner.Item item : chosen()) {
+            String id = ids.get(item.showId());
+            if (id == null) {
+                // A new id each time, so that the text boxes start from the current names.
+                id = search + "/" + System.nanoTime() + "/" + number++;
+                ids.put(item.showId(), id);
+                reviewing.put(id, new ArrayList<>());
+            }
+            reviewing.get(id).add(item);
+        }
+        if (reviewing.isEmpty()) return;
+        ui.setMove(false);
+        ui.setConflict(0);
+        showReview();
+        ui.setPage(ImportPage.REVIEW);
+    }
+
+    private void showReview() {
+        List<ReviewEntry> out = new ArrayList<>();
+        for (Map.Entry<String, List<ImportPlanner.Item>> entry : reviewing.entrySet()) {
+            ImportPlanner.Item first = entry.getValue().get(0);
+            int count = entry.getValue().size();
+            String detail = count == 1 ? first.name : count + " episodes";
+            String to = ImportPlanner.destination(first, moviesDir(), tvDir()).getAbsolutePath();
+            out.add(new ReviewEntry(entry.getKey(), detail, first.title,
+                    first.year > 0 ? String.valueOf(first.year) : "", first.tv, count == 1,
+                    String.valueOf(first.season), String.valueOf(first.episode),
+                    (count == 1 ? "Saves as " : "First file saves as ") + to));
+        }
+        ui.setReview(out);
+        showSpace();
+    }
+
+    private void showSpace() {
+        List<ImportPlanner.Item> chosen = chosen();
+        long needed = ImportPlanner.spaceNeeded(chosen, ui.getMove(), moviesDir().getAbsolutePath());
+        long free = -1;
+        try {
+            File folder = moviesDir();
+            while (folder != null && !folder.exists()) folder = folder.getParentFile();
+            if (folder != null) free = new StatFs(folder.getAbsolutePath()).getAvailableBytes();
+        } catch (IllegalArgumentException ignored) {}
+        boolean tooLittle = free >= 0 && free < needed;
+        ui.setSpaceShort(tooLittle);
+        String total = MediaStorageManager.formatBytes(ImportPlanner.bytes(chosen)) + " to import";
+        if (free >= 0) total += " · " + MediaStorageManager.formatBytes(free) + " free";
+        if (tooLittle) total += ". Needs " + MediaStorageManager.formatBytes(needed) + ".";
+        ui.setSpaceLine(total);
+    }
+
+    private static int number(String text) {
+        try {
+            return Integer.parseInt(text.trim());
+        } catch (NumberFormatException e) {
+            return 0;
         }
     }
 
-    private void renderScannedItems(List<ScannedVideoItem> items) {
-        scanned.clear();
-        for (ScannedVideoItem item : items) {
-            scanned.put(item.uri.toString(), item);
-        }
-        showScanned();
+    @Override
+    public void setName(String id, String name) {
+        for (ImportPlanner.Item item : reviewed(id)) item.title = name;
+        showReview();
     }
 
-    private void showScanned() {
-        List<ScanItem> out = new ArrayList<>();
-        for (java.util.Map.Entry<String, ScannedVideoItem> entry : scanned.entrySet()) {
-            ScannedVideoItem item = entry.getValue();
-            MovieFilenameParser.ParsedMovie parsed = MovieFilenameParser.parse(item.filename);
-            boolean isTv = parsed.mediaType == MovieFilenameParser.MediaType.TV_SHOW;
-        String sizeStr = MediaStorageManager.formatBytes(item.lengthBytes);
-            String dateStr = item.lastModifiedMs > 0
-                    ? new SimpleDateFormat("MMM dd, yyyy", Locale.ROOT).format(new Date(item.lastModifiedMs))
-                    : "";
-            String titleInfo = isTv
-                    ? parsed.title + String.format(Locale.ROOT, " (S%02dE%02d)", parsed.seasonNumber > 0 ? parsed.seasonNumber : 1, parsed.episodeNumber > 0 ? parsed.episodeNumber : 1)
-                    : parsed.title + (parsed.year > 0 ? " (" + parsed.year + ")" : "");
-
-        // PATHS: From -> To
-            String sourceDisplay = item.directPath != null && !item.directPath.isEmpty()
-                    ? item.directPath
-                    : "/storage/emulated/0/Download/" + item.filename;
-
-            String rootDest = isTv
-                    ? MediaStorageManager.getInstance(this).getTvDir().getAbsolutePath()
-                    : MediaStorageManager.getInstance(this).getMoviesDir().getAbsolutePath();
-
-            String destDisplay = rootDest + "/" + parsed.proposedRelativePath;
-
-
-            out.add(new ScanItem(entry.getKey(), item.filename, isTv, sizeStr + (dateStr.isEmpty() ? "" : " | " + dateStr) + " | " + titleInfo, sourceDisplay, destDisplay));
-        }
-        ui.setFound(out);
-        if (out.isEmpty()) ui.setScanMessage("All downloaded video files have already been imported!");
+    @Override
+    public void setYear(String id, String year) {
+        for (ImportPlanner.Item item : reviewed(id)) item.year = number(year);
+        showReview();
     }
 
-
-    // -- Confirmation & Review Dialog ------------------------------------------
-
-    private void showConfirmationDialog(Uri sourceUri,
-                                        String sourceFilename,
-                                        MovieMetadata initialMetadata,
-                                        String scannedKeyToRemoveOnSuccess) {
-        PocketfinDialog dialog = new PocketfinDialog(this).title("Confirm import").subtitle("Source: " + sourceFilename);
-        final boolean[] isTvShow = {initialMetadata.mediaType == MovieFilenameParser.MediaType.TV_SHOW};
-        Runnable[] update = new Runnable[1];
-        FieldBlock[] seasonAndEpisode = new FieldBlock[2];
-        dialog.choice(new String[]{"Movie", "TV series"}, isTvShow[0] ? 1 : 0, index -> {
-            isTvShow[0] = index == 1;
-            for (FieldBlock field : seasonAndEpisode) field.setVisible(isTvShow[0]);
-            update[0].run();
-        });
-        FieldBlock editTitle = dialog.field("Title or series name", initialMetadata.title);
-        FieldBlock editYear = dialog.field("Release year (optional)",
-                initialMetadata.year > 0 ? String.valueOf(initialMetadata.year) : "");
-        FieldBlock editSeason = dialog.field("Season",
-                String.valueOf(initialMetadata.seasonNumber > 0 ? initialMetadata.seasonNumber : 1));
-        FieldBlock editEpisode = dialog.field("Episode",
-                String.valueOf(initialMetadata.episodeNumber > 0 ? initialMetadata.episodeNumber : 1));
-        seasonAndEpisode[0] = editSeason;
-        seasonAndEpisode[1] = editEpisode;
-        String resolvedSrc = sourceUri.getPath() != null && sourceUri.getPath().startsWith("/")
-                ? sourceUri.getPath()
-                : "/storage/emulated/0/Download/" + sourceFilename;
-        dialog.text("From:\n" + resolvedSrc);
-        TextBlock lblTo = dialog.text("", Tone.ACCENT);
-        TextBlock lblExistsWarning = dialog.text("", Tone.WARNING);
-        lblExistsWarning.setVisible(false);
-
-        Runnable updateDestLabel = () -> {
-            String t = editTitle.getValue().trim();
-            if (t.contains("..") || t.contains("/") || t.contains("\\")) {
-                t = t.replace("..", "").replace("/", " ").replace("\\", " ").trim();
-            }
-            if (t.isEmpty()) t = "Untitled";
-            int y = 0;
-            try { y = Integer.parseInt(editYear.getValue().trim()); } catch (Throwable ignored) {}
-
-            String ext = getFileExtension(sourceFilename);
-            if (!MovieFilenameParser.isSupportedMediaExtension(ext)) {
-                lblExistsWarning.setVisible(false);
-                lblTo.setTone(Tone.ACCENT);
-                return;
-            }
-
-            File baseDir = isTvShow[0] ? MediaStorageManager.getInstance(this).getTvDir() : MediaStorageManager.getInstance(this).getMoviesDir();
-            String folder;
-            String file;
-            if (isTvShow[0]) {
-                int s = 1;
-                int e = 1;
-                try { s = Integer.parseInt(editSeason.getValue().trim()); } catch (Throwable ignored) {}
-                try { e = Integer.parseInt(editEpisode.getValue().trim()); } catch (Throwable ignored) {}
-                folder = MovieFilenameParser.buildSanitizedTvFolder(t, y, s);
-                file = MovieFilenameParser.buildSanitizedTvFile(t, s, e, -1, ext);
-                lblTo.setText("TO (Pocketfin TV Shows):\n" + baseDir.getAbsolutePath() + "/" + folder + "/" + file);
-            } else {
-                folder = MovieFilenameParser.buildSanitizedName(t, y, "");
-                file = MovieFilenameParser.buildSanitizedName(t, y, ext);
-                lblTo.setText("TO (Pocketfin Movies):\n" + baseDir.getAbsolutePath() + "/" + folder + "/" + file);
-            }
-
-            File destFolder = new File(baseDir, folder);
-            File destFileCheck = new File(destFolder, file);
-
-            boolean isContained = false;
-            try {
-                String canonicalBase = baseDir.getCanonicalPath();
-                if (!canonicalBase.endsWith(File.separator)) {
-                    canonicalBase += File.separator;
-                }
-                String canonicalDest = destFileCheck.getCanonicalPath();
-                if (canonicalDest.startsWith(canonicalBase) && MovieImportManager.isPathContained(baseDir, destFileCheck)) {
-                    isContained = true;
-                }
-            } catch (IOException ignored) {}
-
-            if (isContained && destFileCheck.exists()) {
-                lblExistsWarning.setVisible(true);
-                lblExistsWarning.setText("⚠️ ALREADY IN LIBRARY: File exists (" + MediaStorageManager.formatBytes(destFileCheck.length()) + ")! Handled per conflict setting.");
-                lblTo.setTone(Tone.WARNING);
-            } else {
-                lblExistsWarning.setVisible(false);
-                lblTo.setTone(Tone.ACCENT);
-            }
-        };
-
-        update[0] = updateDestLabel;
-        for (FieldBlock field : new FieldBlock[]{editTitle, editYear, editSeason, editEpisode}) {
-            field.setOnChange(updateDestLabel);
-        }
-        editYear.setNumeric(true);
-        editSeason.setNumeric(true);
-        editEpisode.setNumeric(true);
-        editSeason.setVisible(isTvShow[0]);
-        editEpisode.setVisible(isTvShow[0]);
-        updateDestLabel.run();
-
-        // Move is the default
-        final boolean[] isMoveSelected = {true};
-        dialog.choice(new String[]{"Move", "Copy"}, 0, index -> isMoveSelected[0] = index == 0);
-
-        dialog.text("Move deletes the original after copying it.", Tone.MUTED);
-        dialog.text("If the destination file already exists:");
-        String[] conflictOptions = {"Keep Both (append number)", "Skip if exists", "Replace destination"};
-        final int[] selectedConflict = {0};
-        ButtonBlock[] conflict = new ButtonBlock[1];
-        conflict[0] = dialog.action(conflictOptions[0], () -> {
-            selectedConflict[0] = (selectedConflict[0] + 1) % conflictOptions.length;
-            conflict[0].setLabel(conflictOptions[selectedConflict[0]]);
-        });
-        dialog.toggle("Keep screen awake", "Stops the screen sleeping while files are copied or moved",
-                detectionManager.isKeepScreenOnEnabled(), on -> {
-                    detectionManager.setKeepScreenOnEnabled(on);
-                    ui.setKeepScreenOn(on);
-                });
-
-        dialog.button("Cancel");
-        dialog.button("Confirm and import", ButtonKind.PRIMARY, () -> {
-            String finalTitle = editTitle.getValue().trim();
-            if (finalTitle.contains("..") || finalTitle.contains("/") || finalTitle.contains("\\")) {
-                finalTitle = finalTitle.replace("..", "").replace("/", " ").replace("\\", " ").trim();
-            }
-            if (finalTitle.isEmpty()) finalTitle = "Untitled";
-            int finalYear = 0;
-            try { finalYear = Integer.parseInt(editYear.getValue().trim()); } catch (Throwable ignored) {}
-
-            int finalSeason = -1;
-            int finalEpisode = -1;
-            if (isTvShow[0]) {
-                try { finalSeason = Integer.parseInt(editSeason.getValue().trim()); } catch (Throwable ignored) {}
-                try { finalEpisode = Integer.parseInt(editEpisode.getValue().trim()); } catch (Throwable ignored) {}
-                if (finalSeason <= 0) finalSeason = 1;
-                if (finalEpisode <= 0) finalEpisode = 1;
-            }
-
-            MovieMetadata finalMeta = new MovieMetadata(
-                    isTvShow[0] ? MovieFilenameParser.MediaType.TV_SHOW : MovieFilenameParser.MediaType.MOVIE,
-                    finalTitle,
-                    finalYear,
-                    finalSeason,
-                    finalEpisode,
-                    -1,
-                    finalTitle,
-                    "",
-                    "",
-                    0,
-                    1.0,
-                    "User Confirmed"
-            );
-
-            MovieImportManager.ConflictStrategy strategy;
-            if (selectedConflict[0] == 1) strategy = MovieImportManager.ConflictStrategy.SKIP;
-            else if (selectedConflict[0] == 2) strategy = MovieImportManager.ConflictStrategy.REPLACE;
-            else strategy = MovieImportManager.ConflictStrategy.KEEP_BOTH;
-
-            executeImportTransfer(sourceUri, sourceFilename, finalMeta, isMoveSelected[0], strategy, scannedKeyToRemoveOnSuccess);
-        });
-        dialog.show();
+    @Override
+    public void setSeason(String id, String season) {
+        for (ImportPlanner.Item item : reviewed(id)) item.season = Math.max(1, number(season));
+        showReview();
     }
 
-    // -- Live Transfer & Progress Dialog ---------------------------------------
+    @Override
+    public void setEpisode(String id, String episode) {
+        for (ImportPlanner.Item item : reviewed(id)) item.episode = Math.max(1, number(episode));
+        showReview();
+    }
 
-    private void executeImportTransfer(Uri sourceUri,
-                                       String sourceFilename,
-                                       MovieMetadata metadata,
-                                       boolean isMove,
-                                       MovieImportManager.ConflictStrategy strategy,
-                                       String keyToRemoveOnSuccess) {
+    @Override
+    public void setIsTv(String id, boolean tv) {
+        for (ImportPlanner.Item item : reviewed(id)) item.tv = tv;
+        showReview();
+    }
 
-        String ext = MovieImportManager.getFileExtension(sourceFilename);
-        if (!MovieFilenameParser.isSupportedMediaExtension(ext)) {
-            Toast.makeText(this, "Rejected: Unsupported or unsafe media format: '" + ext + "'", Toast.LENGTH_LONG).show();
+    private List<ImportPlanner.Item> reviewed(String id) {
+        List<ImportPlanner.Item> items = reviewing.get(id);
+        return items != null ? items : Collections.<ImportPlanner.Item>emptyList();
+    }
+
+    @Override
+    public void setMove(boolean move) {
+        ui.setMove(move);
+        showSpace();
+    }
+
+    @Override
+    public void setConflict(int choice) {
+        ui.setConflict(choice);
+    }
+
+    // -- Importing -------------------------------------------------------------
+
+    @Override
+    public void startImport() {
+        List<ImportPlanner.Item> items = chosen();
+        if (items.isEmpty() || (batch != null && !batch.isFinished())) return;
+        if (importManager.isBusy()) {
+            showMessage("Another import is running", "Try again when it has finished.");
             return;
         }
-
-        String opName = isMove ? "Moving to Pocketfin" : "Copying to Pocketfin";
-        PocketfinDialog progressDialog = new PocketfinDialog(this).title(opName).subtitle(sourceFilename).cancelable(false);
-        ProgressBlock bar = progressDialog.progress();
-        TextBlock statsText = progressDialog.text("Preparing transfer...");
-        ButtonBlock[] cancel = new ButtonBlock[1];
-        cancel[0] = progressDialog.action("Cancel", ButtonKind.DANGER, () -> {
-            importManager.cancelCurrentImport();
-            statsText.setText("Cancelling and safely reverting...");
-            cancel[0].setEnabled(false);
-        });
-        progressDialog.onDismiss(() -> getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON));
-        if (detectionManager != null && detectionManager.isKeepScreenOnEnabled()) {
-            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            progressDialog.keepScreenOn();
+        for (ImportPlanner.Item item : items) {
+            if (item.title.trim().isEmpty()) item.title = "Untitled";
         }
-        progressDialog.show();
-
-        String rootDest = metadata.mediaType == MovieFilenameParser.MediaType.TV_SHOW
-                ? MediaStorageManager.getInstance(this).getTvDir().getAbsolutePath()
-                : MediaStorageManager.getInstance(this).getMoviesDir().getAbsolutePath();
-
-        importManager.startImport(sourceUri, sourceFilename, rootDest, metadata, isMove, strategy, new MovieImportManager.ImportListener() {
-            @Override
-            public void onProgress(MovieImportJournal.ImportRecord record, long bytesWritten, long totalBytes, int percent) {
-                bar.setPercent(percent);
-                String stat = String.format(Locale.ROOT, "%s / %s (%d%%)",
-                        MediaStorageManager.formatBytes(bytesWritten),
-                        MediaStorageManager.formatBytes(totalBytes),
-                        percent);
-                statsText.setText(stat);
-            }
-
-            @Override
-            public void onSuccess(MovieImportJournal.ImportRecord record, boolean jellyfinRefreshed) {
-                progressDialog.dismiss();
-
-                // 1. Remove from scanned downloads list immediately
-                if (keyToRemoveOnSuccess != null && scanned.remove(keyToRemoveOnSuccess) != null) {
-                    showScanned();
-                }
-
-                // 2. Refresh Recent Imports list
-                refreshHistoryUI();
-
-                String msg = (isMove ? "Moved to Pocketfin:\n" : "Copied to Pocketfin:\n") + record.destinationPath;
-                if (jellyfinRefreshed) msg += "\n(Pocketfin library scan dispatched)";
-                Toast.makeText(MovieImportActivity.this, msg, Toast.LENGTH_LONG).show();
-            }
-
-            @Override
-            public void onError(MovieImportJournal.ImportRecord record, String errorMessage) {
-                progressDialog.dismiss();
-                refreshHistoryUI();
-                PocketfinDialog failed = new PocketfinDialog(MovieImportActivity.this).title("Import failed");
-                failed.text(errorMessage);
-                failed.button("OK", ButtonKind.PRIMARY).show();
-            }
-
-            @Override
-            public void onCancelled(MovieImportJournal.ImportRecord record) {
-                progressDialog.dismiss();
-                refreshHistoryUI();
-                Toast.makeText(MovieImportActivity.this, "Import cancelled.", Toast.LENGTH_SHORT).show();
-            }
-        });
+        batchWasMove = ui.getMove();
+        batch = new BatchImport(new ManagerEngine(getApplicationContext(), batchWasMove, CONFLICTS[ui.getConflict()]), items);
+        watchBatch();
+        batch.start();
     }
 
-    private String getFileExtension(String filename) {
-        if (filename == null) return "mkv";
-        int dot = filename.lastIndexOf('.');
-        if (dot > 0 && dot < filename.length() - 1) {
-            return filename.substring(dot + 1).toLowerCase(Locale.ROOT);
-        }
-        return "mkv";
+    private void watchBatch() {
+        batch.setListener(this::showBatch);
+        showBatch(batch);
     }
 
+    private void showBatch(BatchImport current) {
+        if (!current.isFinished()) {
+            ui.setPage(ImportPage.IMPORTING);
+            ui.setPercent(current.percent());
+            ui.setProgressTitle("File " + current.position() + " of " + current.total());
+            ui.setProgressDetail(current.currentName());
+            ui.setCancelling(current.isCancelled());
+            if (detectionManager.isKeepScreenOnEnabled()) {
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+            return;
+        }
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        int done = current.imported().size();
+        String summary = done + " of " + current.total() + (batchWasMove ? " moved" : " copied");
+        if (current.skipped() > 0) summary += " · " + current.skipped() + " skipped";
+        if (current.failed() > 0) summary += " · " + current.failed() + " failed";
+        if (current.isCancelled()) summary += " · cancelled";
+        ui.setSummaryTitle(summary);
+        ui.setSummaryLines(new ArrayList<>(current.problems()));
+        ui.setPage(ImportPage.DONE);
+        refreshHistoryUI();
+    }
 
+    @Override
+    public void cancelImport() {
+        if (batch != null) batch.cancel();
+    }
 
+    @Override
+    public void done() {
+        if (batch != null) {
+            batch.setListener(null);
+            batch = null;
+        }
+        search++;
+        found.clear();
+        ui.setPage(ImportPage.SOURCE);
+    }
 
+    /** Imports each file with the single-file importer, which copies and verifies it. */
+    private static final class ManagerEngine implements BatchImport.Engine {
+        private final MovieImportManager manager;
+        private final Context context;
+        private final boolean move;
+        private final MovieImportManager.ConflictStrategy strategy;
 
+        ManagerEngine(Context context, boolean move, MovieImportManager.ConflictStrategy strategy) {
+            this.context = context;
+            this.manager = MovieImportManager.getInstance(context);
+            this.move = move;
+            this.strategy = strategy;
+        }
 
+        @Override
+        public void cancel() {
+            manager.cancelCurrentImport();
+        }
 
+        @Override
+        public void start(ImportPlanner.Item item, BatchImport.Callback callback) {
+            MediaStorageManager storage = MediaStorageManager.getInstance(context);
+            String root = (item.tv ? storage.getTvDir() : storage.getMoviesDir()).getAbsolutePath();
+            MovieMetadata metadata = new MovieMetadata(
+                    item.tv ? MovieFilenameParser.MediaType.TV_SHOW : MovieFilenameParser.MediaType.MOVIE,
+                    item.title.trim(), item.year, item.tv ? item.season : -1, item.tv ? item.episode : -1,
+                    item.tv ? item.endEpisode : -1, item.title.trim(), "", "", 0, 1.0, "User Confirmed");
+            manager.startImport(Uri.parse(item.uri), item.name, root, metadata, move, strategy,
+                    new MovieImportManager.ImportListener() {
+                        @Override
+                        public void onProgress(MovieImportJournal.ImportRecord record, long written, long total, int percent) {
+                            callback.progress(written);
+                        }
+
+                        @Override
+                        public void onSuccess(MovieImportJournal.ImportRecord record, boolean jellyfinRefreshed) {
+                            boolean skipped = "SKIPPED".equals(record.status);
+                            end(skipped ? BatchImport.Result.SKIPPED : BatchImport.Result.DONE, null);
+                        }
+
+                        @Override
+                        public void onError(MovieImportJournal.ImportRecord record, String message) {
+                            end(BatchImport.Result.FAILED, message);
+                        }
+
+                        @Override
+                        public void onCancelled(MovieImportJournal.ImportRecord record) {
+                            end(BatchImport.Result.CANCELLED, null);
+                        }
+
+                        private void end(BatchImport.Result result, String error) {
+                            manager.whenIdle(() -> callback.finished(result, error));
+                        }
+                    });
+        }
+    }
 
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (batch != null) batch.setListener(null);
+        backgroundExecutor.shutdown();
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 }

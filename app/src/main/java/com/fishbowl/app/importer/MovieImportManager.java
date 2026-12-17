@@ -80,6 +80,11 @@ public final class MovieImportManager {
         return isRunning;
     }
 
+    /** Runs {@code task} on the main thread once the current import has fully ended. */
+    void whenIdle(Runnable task) {
+        executor.execute(() -> mainHandler.post(task));
+    }
+
     public void cancelCurrentImport() {
         isCancelled.set(true);
     }
