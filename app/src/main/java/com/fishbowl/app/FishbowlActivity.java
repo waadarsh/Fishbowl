@@ -1,5 +1,6 @@
 package com.fishbowl.app;
 
+import android.content.ActivityNotFoundException;
 import com.fishbowl.app.ui.SetupUi;
 import com.fishbowl.app.ui.SetupActions;
 import com.fishbowl.app.ui.SetupViews;
@@ -2752,8 +2753,23 @@ public final class FishbowlActivity extends AppCompatActivity
 
         String nextMissingLabel = !storageGranted ? "Grant storage access" : (!notifEnabled ? "Grant foreground notifications" : "Disable battery restrictions");
 
+        Boolean liveUpdate = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
+                ? NotificationManagerCompat.from(this).canPostPromotedNotifications() : null;
+
         settingsUi.setPermissions(new Permissions(storageGranted, batteryUnrestricted, notifEnabled,
-                allEssentialGranted, nextMissingLabel));
+                allEssentialGranted, nextMissingLabel, liveUpdate));
+    }
+
+    @Override
+    public void openLiveUpdateSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return;
+        try {
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        } catch (ActivityNotFoundException e) {
+            startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+        }
     }
 
     @Override
