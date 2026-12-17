@@ -94,6 +94,17 @@ html .emby-input:focus, html .emby-textarea:focus, html .emby-select-withcolor:f
   border-radius: 6px !important;
 }
 
+/* Small round buttons, such as search and add beside a heading. Jellyfin focuses one as its screen
+   opens and fills it with its accent blue. */
+html .emby-button.fab {
+  background: #272c3f !important;
+  color: #e2e2ef !important;
+}
+
+html .emby-button.fab:focus {
+  background: #32374a !important;
+}
+
 /* Surfaces */
 .MuiCard-root, .MuiAccordion-root, .paperList, .visualCardBox {
   border-radius: 24px !important;
