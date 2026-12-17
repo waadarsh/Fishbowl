@@ -2068,6 +2068,31 @@ public final class FishbowlActivity extends AppCompatActivity
     }
 
     @Override
+    public void resetJellyfin() {
+        PocketfinDialog d = new PocketfinDialog(this).title("Reset Jellyfin?").subtitle("This cannot be undone");
+        d.text("Deletes all Jellyfin accounts and passwords, server settings, library setup, watch history, "
+                + "plugins and the automatic database copies. The server is stopped first.\n\n"
+                + "Kept: your video and music files, backups you exported, and Pocketfin's own settings.\n\n"
+                + "To be able to go back, export a backup first.");
+        d.button("Cancel");
+        d.button("Reset", ButtonKind.DANGER, () -> {
+            Toast.makeText(this, "Resetting Jellyfin...", Toast.LENGTH_SHORT).show();
+            triggerServerAction(JellyfinServerService.ACTION_STOP_ALL);
+            controller.resetJellyfin(this, error -> runOnUiThread(() -> {
+                if (error == null) {
+                    // The web page would otherwise keep signing in as the deleted account
+                    android.webkit.WebStorage.getInstance().deleteAllData();
+                    android.webkit.CookieManager.getInstance().removeAllCookies(null);
+                }
+                Toast.makeText(this, error != null ? error
+                        : "Jellyfin was reset. Start the server, then open Jellyfin to set it up.",
+                        Toast.LENGTH_LONG).show();
+            }));
+        });
+        d.show();
+    }
+
+    @Override
     public void restoreBackup() {
         showRestoreOptionsDialog();
     }

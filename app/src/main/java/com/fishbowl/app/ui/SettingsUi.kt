@@ -106,6 +106,7 @@ interface SettingsActions {
 
     fun exportBackup()
     fun restoreBackup()
+    fun resetJellyfin()
 
     fun openMovieImporter()
     fun setDetectDownloads(on: Boolean)

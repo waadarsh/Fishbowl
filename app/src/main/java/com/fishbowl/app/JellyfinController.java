@@ -710,6 +710,39 @@ public class JellyfinController {
         });
     }
 
+    public interface ResetCallback {
+        /** Called off the main thread; error is null when Jellyfin was reset. */
+        void onReset(String error);
+    }
+
+    /** Stops the server and takes Jellyfin back to its first-run state. */
+    public void resetJellyfin(Context context, ResetCallback callback) {
+        setContext(context);
+        final Context app = context.getApplicationContext();
+        // Same thread as start and stop, so the server cannot come up half way through
+        executor.execute(() -> {
+            synchronized (JellyfinController.this) {
+                stopRequested = true;
+            }
+            String error = null;
+            try {
+                stopAndWait();
+                ServerPrograms.killLeftoverServer();
+                if (isProcessActive() || isHealthy()) {
+                    error = "The server did not stop, so nothing was deleted.";
+                } else {
+                    if (!BackupRestoreManager.resetJellyfinData(app)) {
+                        error = "Some of Jellyfin's files could not be deleted.";
+                    }
+                    JellyfinBootstrapper.ensureJellyfinNetworkXml();
+                }
+            } catch (Exception e) {
+                error = "Reset failed: " + e.getMessage();
+            }
+            callback.onReset(error);
+        });
+    }
+
     /** Reset crash-loop state and start. */
     public void resetCrashLoop(Context context) {
         setContext(context);
