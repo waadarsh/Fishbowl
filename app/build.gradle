@@ -156,6 +156,11 @@ android {
         }
     }
 
+    androidResources {
+        // The runtime is packed already, and is read straight from the APK
+        noCompress += ["xz"]
+    }
+
     packagingOptions {
         jniLibs {
             useLegacyPackaging true
