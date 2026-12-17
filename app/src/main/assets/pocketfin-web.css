@@ -139,3 +139,8 @@ html, .backgroundContainer, .dialog, .nowPlayingPlaylist, .wizardStartForm {
   background-color: #5e2c73 !important;
   color: #f8d8ff !important;
 }
+
+/* Jellyfin paints these grey (#202020): the bars of full-screen dialogs and open sections. */
+.formDialogHeader:not(.formDialogHeader-clear), .formDialogFooter:not(.formDialogFooter-clear), .collapseContent {
+  background-color: #181d2f !important;
+}
