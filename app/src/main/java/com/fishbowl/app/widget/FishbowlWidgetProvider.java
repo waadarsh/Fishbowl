@@ -11,6 +11,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import com.fishbowl.app.JellyfinController;
@@ -23,17 +24,14 @@ import com.termux.R;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
-import java.util.ArrayList;
 import java.util.Enumeration;
-import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
  * Android Home Screen Widget Provider for Fishbowl.
- * Provides glanceable server status, live endpoint details, active companion services,
- * real-time runtime/uptime counters, and quick controls (START, RESTART, STOP, WEB UI).
+ * Shows the server's status and address, with Start or Open, Restart and Stop buttons.
  */
 public class FishbowlWidgetProvider extends AppWidgetProvider {
 
@@ -64,128 +62,40 @@ public class FishbowlWidgetProvider extends AppWidgetProvider {
 
         JellyfinController.State jfState = (controller != null) ? controller.getState() : JellyfinController.State.STOPPED;
 
-        // Build list of active services and detailed companion runtime info
-        List<String> runningServices = new ArrayList<>();
-        List<String> serviceRuntimeDetails = new ArrayList<>();
-
-        long serverUptimeSec = 0;
-        if (controller != null && jfState == JellyfinController.State.RUNNING) {
-            serverUptimeSec = controller.getServerHealth().uptimeSeconds;
-            runningServices.add("Jellyfin");
-            String jfUp = (serverUptimeSec > 0) ? formatShortTime(serverUptimeSec) : "up";
-            serviceRuntimeDetails.add("● Jellyfin:8096 (" + jfUp + ")");
-        }
-
-        int totalInstalled = 1;
-
-        boolean anyRunning = !runningServices.isEmpty();
+        boolean isRunning = jfState == JellyfinController.State.RUNNING;
         boolean isStarting = (jfState == JellyfinController.State.STARTING || jfState == JellyfinController.State.INITIALIZING);
         boolean isStopping = (jfState == JellyfinController.State.STOPPING);
         boolean isCrashed = (jfState == JellyfinController.State.CRASHED
                 || jfState == JellyfinController.State.CRASH_LOOP
                 || jfState == JellyfinController.State.FAILED);
-        String lanEndpoint = getLanAddress();
 
-        // 1. Header: Uptime & Status Beacon
-        if (anyRunning) {
-            views.setImageViewResource(R.id.widget_dot, R.drawable.widget_status_dot_green);
-            views.setTextViewText(R.id.widget_status_text, "RUNNING");
-            views.setTextColor(R.id.widget_status_text, Color.parseColor("#10B981"));
-
-            views.setTextViewText(R.id.widget_uptime, formatUptime(serverUptimeSec));
-            views.setTextColor(R.id.widget_uptime, Color.parseColor("#34D399"));
-
-            views.setTextViewText(R.id.widget_text_endpoint, "http://" + lanEndpoint);
-            views.setTextColor(R.id.widget_text_endpoint, Color.parseColor("#38BDF8"));
-
-            String svcsHeader = runningServices.size() + " / " + totalInstalled + " Services Online";
-            views.setTextViewText(R.id.widget_text_services, svcsHeader);
-            views.setTextColor(R.id.widget_text_services, Color.parseColor("#E4E4E7"));
-
-            // 2-column or formatted companion breakdown with individual runtime
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < serviceRuntimeDetails.size(); i++) {
-                sb.append(serviceRuntimeDetails.get(i));
-                if (i % 2 == 1 && i < serviceRuntimeDetails.size() - 1) {
-                    sb.append("\n");
-                } else if (i < serviceRuntimeDetails.size() - 1) {
-                    sb.append("   ");
-                }
-            }
-            views.setTextViewText(R.id.widget_text_services_detail, sb.toString());
-            views.setTextColor(R.id.widget_text_services_detail, Color.parseColor("#A1A1AA"));
-
-            // Action buttons states
-            views.setTextColor(R.id.widget_btn_start, Color.parseColor("#52525B"));   // dimmed
-            views.setTextColor(R.id.widget_btn_restart, Color.parseColor("#F59E0B")); // active amber
-            views.setTextColor(R.id.widget_btn_stop, Color.parseColor("#E11D48"));    // active crimson
-            views.setTextColor(R.id.widget_btn_web, Color.parseColor("#38BDF8"));     // active sky-blue
+        if (isRunning) {
+            long uptime = controller.getServerHealth().uptimeSeconds;
+            String up = uptime > 0 ? " \u00b7 up " + formatShortTime(uptime) : "";
+            showState(views, "Running", R.drawable.widget_chip_running, "#99F7C3",
+                    "Server running", getLanAddress() + up);
         } else if (isStarting) {
-            views.setImageViewResource(R.id.widget_dot, R.drawable.widget_status_dot_amber);
-            views.setTextViewText(R.id.widget_status_text, "STARTING...");
-            views.setTextColor(R.id.widget_status_text, Color.parseColor("#F59E0B"));
-
-            views.setTextViewText(R.id.widget_uptime, "BOOTING");
-            views.setTextColor(R.id.widget_uptime, Color.parseColor("#F59E0B"));
-
-            views.setTextViewText(R.id.widget_text_endpoint, "Initializing server...");
-            views.setTextColor(R.id.widget_text_endpoint, Color.parseColor("#A1A1AA"));
-
-            views.setTextViewText(R.id.widget_text_services, "Services starting up...");
-            views.setTextColor(R.id.widget_text_services, Color.parseColor("#71717A"));
-
-            views.setTextViewText(R.id.widget_text_services_detail, "Binding ports & launching daemons");
-            views.setTextColor(R.id.widget_text_services_detail, Color.parseColor("#52525B"));
-
-            views.setTextColor(R.id.widget_btn_start, Color.parseColor("#52525B"));
-            views.setTextColor(R.id.widget_btn_restart, Color.parseColor("#F59E0B"));
-            views.setTextColor(R.id.widget_btn_stop, Color.parseColor("#E11D48"));
-            views.setTextColor(R.id.widget_btn_web, Color.parseColor("#52525B"));
+            showState(views, "Starting", R.drawable.widget_chip_busy, "#C5E7FF",
+                    "Starting server\u2026", "Jellyfin on this phone");
         } else if (isStopping) {
-            views.setImageViewResource(R.id.widget_dot, R.drawable.widget_status_dot_amber);
-            views.setTextViewText(R.id.widget_status_text, "STOPPING...");
-            views.setTextColor(R.id.widget_status_text, Color.parseColor("#F97316"));
-
-            views.setTextViewText(R.id.widget_uptime, "--:--:--");
-            views.setTextColor(R.id.widget_uptime, Color.parseColor("#52525B"));
-
-            views.setTextViewText(R.id.widget_text_endpoint, "Terminating services...");
-            views.setTextColor(R.id.widget_text_endpoint, Color.parseColor("#71717A"));
-
-            views.setTextViewText(R.id.widget_text_services, "Flushing sessions & state");
-            views.setTextColor(R.id.widget_text_services, Color.parseColor("#71717A"));
-
-            views.setTextViewText(R.id.widget_text_services_detail, "Releasing process locks and network sockets");
-            views.setTextColor(R.id.widget_text_services_detail, Color.parseColor("#52525B"));
-
-            views.setTextColor(R.id.widget_btn_start, Color.parseColor("#52525B"));
-            views.setTextColor(R.id.widget_btn_restart, Color.parseColor("#52525B"));
-            views.setTextColor(R.id.widget_btn_stop, Color.parseColor("#52525B"));
-            views.setTextColor(R.id.widget_btn_web, Color.parseColor("#52525B"));
+            showState(views, "Stopping", R.drawable.widget_chip_busy, "#C5E7FF",
+                    "Stopping server\u2026", "Jellyfin on this phone");
+        } else if (isCrashed) {
+            showState(views, "Problem", R.drawable.widget_chip_problem, "#FFDAD6",
+                    "Server problem", "Tap to see what happened");
         } else {
-            views.setImageViewResource(R.id.widget_dot, R.drawable.widget_status_dot_red);
-            views.setTextViewText(R.id.widget_status_text, "STOPPED");
-            views.setTextColor(R.id.widget_status_text, Color.parseColor("#71717A"));
-
-            views.setTextViewText(R.id.widget_uptime, "--:--:--");
-            views.setTextColor(R.id.widget_uptime, Color.parseColor("#52525B"));
-
-            views.setTextViewText(R.id.widget_text_endpoint, "Server offline");
-            views.setTextColor(R.id.widget_text_endpoint, Color.parseColor("#71717A"));
-
-            views.setTextViewText(R.id.widget_text_services, "All services offline (0/" + totalInstalled + " Active)");
-            views.setTextColor(R.id.widget_text_services, Color.parseColor("#52525B"));
-
-            views.setTextViewText(R.id.widget_text_services_detail, "Tap START to boot Jellyfin");
-            views.setTextColor(R.id.widget_text_services_detail, Color.parseColor("#3F3F46"));
-
-            views.setTextColor(R.id.widget_btn_start, Color.parseColor("#FFFFFF"));
-            views.setTextColor(R.id.widget_btn_restart, Color.parseColor("#52525B"));
-            views.setTextColor(R.id.widget_btn_stop, Color.parseColor("#52525B"));
-            views.setTextColor(R.id.widget_btn_web, Color.parseColor("#52525B"));
+            showState(views, "Stopped", R.drawable.widget_chip_stopped, "#C6C5D8",
+                    "Server stopped", "Jellyfin on this phone");
         }
 
-        views.setViewVisibility(R.id.widget_download_container, android.view.View.GONE);
+        // The first button is Open while the server runs, and Start otherwise
+        views.setViewVisibility(R.id.widget_btn_web, isRunning ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_btn_start, isRunning ? View.GONE : View.VISIBLE);
+        boolean canStart = !isStarting && !isStopping;
+        styleButton(views, R.id.widget_btn_start, canStart, R.drawable.widget_btn_primary, "#45105A");
+        boolean canControl = isRunning || isStarting;
+        styleButton(views, R.id.widget_btn_restart, canControl, R.drawable.widget_btn_tonal, "#C5E7FF");
+        styleButton(views, R.id.widget_btn_stop, canControl, R.drawable.widget_btn_outline, "#E2E2EF");
 
         int flags = PendingIntent.FLAG_UPDATE_CURRENT;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -236,6 +146,20 @@ public class FishbowlWidgetProvider extends AppWidgetProvider {
         appWidgetManager.updateAppWidget(appWidgetId, views);
     }
 
+    private static void showState(RemoteViews views, String chip, int chipBackground, String chipText,
+            String title, String subtitle) {
+        views.setTextViewText(R.id.widget_chip, chip);
+        views.setInt(R.id.widget_chip, "setBackgroundResource", chipBackground);
+        views.setTextColor(R.id.widget_chip, Color.parseColor(chipText));
+        views.setTextViewText(R.id.widget_title, title);
+        views.setTextViewText(R.id.widget_subtitle, subtitle);
+    }
+
+    private static void styleButton(RemoteViews views, int button, boolean active, int background, String text) {
+        views.setInt(button, "setBackgroundResource", active ? background : R.drawable.widget_btn_disabled);
+        views.setTextColor(button, Color.parseColor(active ? text : "#767688"));
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
@@ -281,14 +205,6 @@ public class FishbowlWidgetProvider extends AppWidgetProvider {
         } catch (Throwable t) {
             Log.w(TAG, "updateAllWidgets failed: " + t.getMessage());
         }
-    }
-
-    private static String formatUptime(long sec) {
-        if (sec <= 0) return "--:--:--";
-        long h = sec / 3600;
-        long m = (sec % 3600) / 60;
-        long s = sec % 60;
-        return String.format(Locale.ROOT, "%02d:%02d:%02d", h, m, s);
     }
 
     private static String formatShortTime(long sec) {
