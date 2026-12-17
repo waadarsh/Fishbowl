@@ -8,6 +8,7 @@ import android.util.Log;
 import com.termux.BuildConfig;
 import com.termux.shared.termux.TermuxConstants;
 
+import java.io.IOException;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
@@ -960,6 +961,12 @@ public class JellyfinController {
 
             JellyfinBootstrapper.addPathFix(ctx, env);
             Context memoryContext = ctx != null ? ctx : appContext;
+            try {
+                VideoChip.applyHevcOutput(JellyfinEncodingConfig.getEncodingXmlFile(),
+                        VideoChip.isSwitchedOn() && VideoSupport.encodesHevc(VideoSupport.read()));
+            } catch (IOException e) {
+                Log.w(TAG, "Could not set HEVC output: " + e.getMessage());
+            }
             MemoryProfile.apply(memoryContext, env);
             if (memoryContext != null) {
                 synchronized (this) {

@@ -49,6 +49,18 @@ public final class VideoChip {
 
     private VideoChip() {}
 
+    /**
+     * Lets Jellyfin send HEVC to players that take it, only while the chip makes it: HEVC on the
+     * processor is very heavy. Jellyfin reads the file as it starts.
+     */
+    static void applyHevcOutput(File encodingXml, boolean allowed) throws IOException {
+        if (!encodingXml.isFile()) return;
+        String xml = MemoryProfile.readText(encodingXml);
+        String wanted = String.valueOf(allowed);
+        if (wanted.equals(MemoryProfile.read(xml, "AllowHevcEncoding"))) return;
+        MemoryProfile.save(encodingXml, MemoryProfile.write(xml, "AllowHevcEncoding", wanted));
+    }
+
     public static boolean isSwitchedOn() {
         return new File(TermuxConstants.TERMUX_PREFIX_DIR, SWITCH_FILE).exists();
     }

@@ -18,6 +18,7 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -107,7 +108,7 @@ internal fun UpdatePanel(ui: SettingsUi, actions: SettingsActions) {
                 ) { Text(it, style = MaterialTheme.typography.titleMedium) }
             }
             ui.forceDownloadButton?.let {
-                OutlinedButton(onClick = actions::forceDownload, Modifier.fillMaxWidth()) { Text(it) }
+                FilledTonalButton(onClick = actions::forceDownload, Modifier.fillMaxWidth()) { Text(it) }
             }
         }
     }

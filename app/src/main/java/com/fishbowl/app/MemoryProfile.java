@@ -148,13 +148,13 @@ public final class MemoryProfile {
         return Pattern.compile("<" + tag + ">([^<]*)</" + tag + ">");
     }
 
-    private static String read(String xml, String tag) {
+    static String read(String xml, String tag) {
         Matcher matcher = element(tag).matcher(xml);
         return matcher.find() ? matcher.group(1) : null;
     }
 
     /** A null value removes the element. */
-    private static String write(String xml, String tag, String value) {
+    static String write(String xml, String tag, String value) {
         if (value == null) {
             return xml.replaceAll("[ \\t]*<" + tag + ">[^<]*</" + tag + ">\\r?\\n?", "");
         }
@@ -164,7 +164,7 @@ public final class MemoryProfile {
         return xml.replace("</EncodingOptions>", "  " + element + "\n</EncodingOptions>");
     }
 
-    private static String readText(File file) throws IOException {
+    static String readText(File file) throws IOException {
         try (InputStream in = new FileInputStream(file); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[8192];
             for (int n = in.read(buffer); n >= 0; n = in.read(buffer)) {
@@ -180,7 +180,7 @@ public final class MemoryProfile {
         }
     }
 
-    private static void save(File file, String text) throws IOException {
+    static void save(File file, String text) throws IOException {
         File temp = new File(file.getPath() + ".tmp");
         writeText(temp, text);
         if (!temp.renameTo(file)) {

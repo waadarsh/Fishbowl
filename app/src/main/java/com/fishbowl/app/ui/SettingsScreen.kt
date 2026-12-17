@@ -459,7 +459,7 @@ private fun PlaybackSection(ui: SettingsUi, actions: SettingsActions, modifier: 
         SpecRow("Subtitles", "Embedded subtitles (libass)")
         SettingRow(
             "Use phone's video chip",
-            "Transcode with less processor use and heat. Falls back to software if the chip cannot handle a video.",
+            "Transcode with less processor use and heat. Falls back to software if the chip cannot handle a video. HEVC output follows this switch after a server restart.",
         ) {
             Switch(checked = ui.videoChip, onCheckedChange = actions::setVideoChip)
         }
