@@ -19,8 +19,7 @@
             android:layout_height="20dp"
             android:layout_marginEnd="8dp"
             android:contentDescription="@null"
-            android:src="@drawable/ic_fishbowl_logo"
-            android:tint="#E5B4F6" />
+            android:src="@drawable/ic_widget_logo" />
 
         <TextView
             android:layout_width="0dp"
