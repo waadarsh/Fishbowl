@@ -55,6 +55,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -125,12 +130,24 @@ private fun Section(
     subtitle: String,
     actions: SettingsActions,
     modifier: Modifier = Modifier,
+    reveal: Boolean = false,
+    onRevealed: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
+    val place = remember { BringIntoViewRequester() }
+    LaunchedEffect(reveal) {
+        if (reveal) {
+            open = true
+            actions.sectionOpened(section)
+            delay(400) // let the card finish opening before scrolling to it
+            place.bringIntoView()
+            onRevealed()
+        }
+    }
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "arrow")
     Surface(
-        modifier.fillMaxWidth(),
+        modifier.fillMaxWidth().bringIntoViewRequester(place),
         color = MaterialTheme.colorScheme.surfaceContainer,
         shape = MaterialTheme.shapes.extraLarge,
     ) {
@@ -442,8 +459,10 @@ private fun UpdatesSection(ui: SettingsUi, actions: SettingsActions, modifier: M
     Section(
         SettingsSection.UPDATES, "Software updates",
         "Channel: ${if (ui.beta) "Beta" else "Stable"}", actions, modifier,
+        reveal = ui.showUpdates, onRevealed = { ui.showUpdates = false },
     ) {
-        Secondary(if (ui.beta) "Beta preview builds" else "Official stable releases (recommended)")
+        UpdatePanel(ui, actions)
+        Heading("Channel")
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             listOf(false to "Stable", true to "Beta").forEachIndexed { index, (beta, label) ->
                 SegmentedButton(
@@ -452,11 +471,6 @@ private fun UpdatesSection(ui: SettingsUi, actions: SettingsActions, modifier: M
                     shape = SegmentedButtonDefaults.itemShape(index, 2),
                 ) { Text(label) }
             }
-        }
-        Text(ui.updateStatus, style = MaterialTheme.typography.bodyMedium)
-        ui.updateButton?.let { Button(onClick = actions::runUpdateAction, Modifier.fillMaxWidth()) { Text(it) } }
-        ui.forceDownloadButton?.let {
-            OutlinedButton(onClick = actions::forceDownload, Modifier.fillMaxWidth()) { Text(it) }
         }
         Heading("Server")
         ui.versions.forEach { version ->

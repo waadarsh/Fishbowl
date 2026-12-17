@@ -1,6 +1,7 @@
 package com.fishbowl.app.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -51,7 +52,14 @@ class SettingsUi {
     var memorySummary by mutableStateOf("")
 
     var beta by mutableStateOf(false)
-    var updateStatus by mutableStateOf("")
+    /** Set to open Software updates and scroll to it; cleared once shown. */
+    var showUpdates by mutableStateOf(false)
+    var updatePhase by mutableStateOf(UpdatePhase.IDLE)
+    var updateTitle by mutableStateOf("")
+    var updateDetail by mutableStateOf("")
+    var updateProgress by mutableFloatStateOf(0f)
+    var updateSize by mutableStateOf("")
+    var updateNotes by mutableStateOf("")
     var updateButton by mutableStateOf<String?>(null)
     var forceDownloadButton by mutableStateOf<String?>(null)
     var versions by mutableStateOf(emptyList<ServerVersion>())

@@ -48,6 +48,8 @@ public final class UpdateManager {
     private static final String KEY_LAST_CHECK = "last_check_timestamp";
     private static final String KEY_LATEST_VER_CODE = "latest_version_code";
     private static final String KEY_LATEST_VER_NAME = "latest_version_name";
+    private static final String KEY_READY_CODE = "ready_version_code";
+    private static final String KEY_READY_SIZE = "ready_apk_size";
     private static final String KEY_UPDATE_CHANNEL = "update_channel";
     public static final String CHANNEL_STABLE = "stable";
     public static final String CHANNEL_BETA = "beta";
@@ -108,6 +110,17 @@ public final class UpdateManager {
         this.prefs = context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         this.latestVersionCode = prefs.getInt(KEY_LATEST_VER_CODE, -1);
         this.latestVersionName = prefs.getString(KEY_LATEST_VER_NAME, "");
+        restoreReadyDownload(context.getApplicationContext());
+    }
+
+    /** A checked download outlives the app being closed, until it is installed. */
+    private void restoreReadyDownload(Context context) {
+        int code = prefs.getInt(KEY_READY_CODE, -1);
+        if (code <= 0 || context == null || code <= getCurrentVersionCode(context)) return;
+        File apk = new File(new File(context.getCacheDir(), "updates"), "Pocketfin-update.apk");
+        if (apk.length() != prefs.getLong(KEY_READY_SIZE, -1)) return;
+        downloadedApkFile = apk;
+        currentState = State.VERIFICATION_SUCCESSFUL;
     }
 
     public static synchronized UpdateManager getInstance(Context context) {
@@ -212,7 +225,20 @@ public final class UpdateManager {
         }
     }
 
+    /** Whether a check must leave a download that is running, or ready to install, as it is. */
+    static boolean keepsDownload(boolean downloading, State state, boolean forced) {
+        return downloading || (!forced
+                && (state == State.VERIFICATION_SUCCESSFUL || state == State.PERMISSION_REQUIRED));
+    }
+
     public void checkForUpdates(Context context, boolean forceCheck) {
+        if (keepsDownload(isDownloading, getCurrentState(), forceCheck)) {
+            // Back from allowing installs: offer the install again
+            if (getCurrentState() == State.PERMISSION_REQUIRED) {
+                notifyStateChanged(State.VERIFICATION_SUCCESSFUL);
+            }
+            return;
+        }
         long lastCheck = prefs.getLong(KEY_LAST_CHECK, 0);
         long now = System.currentTimeMillis();
 
@@ -472,6 +498,15 @@ public final class UpdateManager {
         }
 
         isDownloading = true;
+        prefs.edit().remove(KEY_READY_CODE).remove(KEY_READY_SIZE).apply();
+        synchronized (this) {
+            downloadedBytes = 0;
+        }
+        try {
+            UpdateService.track(context, this);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "Could not start the download notification: " + e.getMessage());
+        }
         notifyStateChanged(State.DOWNLOADING);
 
         executor.execute(() -> {
@@ -632,6 +667,8 @@ public final class UpdateManager {
             } catch (PackageManager.NameNotFoundException ignored) {}
 
             Log.i(TAG, "Package archive structural, identity, and signature verification succeeded for " + archiveInfo.packageName);
+            prefs.edit().putInt(KEY_READY_CODE, archiveInfo.versionCode)
+                    .putLong(KEY_READY_SIZE, downloadedApkFile.length()).apply();
             notifyStateChanged(State.VERIFICATION_SUCCESSFUL);
 
         } catch (Throwable t) {
