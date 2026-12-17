@@ -17,7 +17,6 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 
-import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
@@ -104,12 +103,6 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
 
         configureSystemBars();
         setContentView(buildRootLayout());
-        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
-            @Override
-            public void handleOnBackPressed() {
-                back();
-            }
-        });
 
         if (batch == null || batch.isFinished()) {
             handleIncomingIntent(getIntent());
