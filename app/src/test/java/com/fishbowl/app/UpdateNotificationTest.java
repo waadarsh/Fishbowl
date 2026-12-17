@@ -28,6 +28,24 @@ public class UpdateNotificationTest {
     }
 
     @Test
+    public void aDownloadedReleaseIsOfferedAgainAfterACheck() {
+        // Even the version already installed, when it was fetched again
+        assertEquals(UpdateManager.State.VERIFICATION_SUCCESSFUL, UpdateManager.stateAfterCheck(5, 5, 5));
+        assertEquals(UpdateManager.State.VERIFICATION_SUCCESSFUL, UpdateManager.stateAfterCheck(6, 5, 6));
+        // A newer release than the one downloaded
+        assertEquals(UpdateManager.State.UPDATE_AVAILABLE, UpdateManager.stateAfterCheck(7, 5, 6));
+        assertEquals(UpdateManager.State.UP_TO_DATE, UpdateManager.stateAfterCheck(5, 5, -1));
+    }
+
+    @Test
+    public void aDownloadStopsWaitingOnceSomethingIsInstalled() {
+        assertTrue(UpdateManager.isStillWaiting(100, 100, 7, 7));
+        assertFalse(UpdateManager.isStillWaiting(100, 100, 8, 7));
+        assertFalse(UpdateManager.isStillWaiting(40, 100, 7, 7));
+        assertFalse(UpdateManager.isStillWaiting(0, -1, 7, 7));
+    }
+
+    @Test
     public void percentStaysInRange() {
         assertEquals(0, UpdateService.percentOf(10, -1));
         assertEquals(50, UpdateService.percentOf(120_000_000L, 240_000_000L));
