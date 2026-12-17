@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/waadarsh/Pocketfin/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/waadarsh/Pocketfin/build.yml?branch=develop&style=flat-square&label=build" alt="Build status" /></a>
-  <img src="https://img.shields.io/badge/version-1.0.0--beta.6-00A4DC?style=flat-square" alt="Version 1.0.0-beta.6" />
+  <img src="https://img.shields.io/badge/version-1.0.0-00A4DC?style=flat-square" alt="Version 1.0.0" />
   <img src="https://img.shields.io/badge/Android-10%2B%20ARM64-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10 or newer, ARM64" />
   <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin-12.3.0-9B59B6?style=flat-square&logo=jellyfin&logoColor=white" alt="Jellyfin 12.3.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL%20v3.0-F1C40F?style=flat-square" alt="GPL v3.0" /></a>
@@ -102,7 +102,7 @@ compiles:
 
 ## Project status
 
-Beta, and a personal project. Expect changes and rough edges. Plans are in
+Stable since 1.0.0, and a personal project. Expect changes and rough edges. Plans are in
 [docs/FEATURE_PLAN.md](docs/FEATURE_PLAN.md). See [CONTRIBUTING.md](CONTRIBUTING.md) to help, and
 [SECURITY.md](SECURITY.md) to report a security problem.
 

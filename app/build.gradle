@@ -45,8 +45,8 @@ android {
         applicationId "dev.waadarsh.pocketfin"
         minSdkVersion 29
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
-        versionCode 1000006
-        versionName "1.0.0-beta.6"
+        versionCode 1000099
+        versionName "1.0.0"
 
         if (project.hasProperty("appVersionCode")) {
             versionCode project.property("appVersionCode").toInteger()
