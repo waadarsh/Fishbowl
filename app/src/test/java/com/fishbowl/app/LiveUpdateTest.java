@@ -19,6 +19,14 @@ public class LiveUpdateTest {
     }
 
     @Test
+    public void onlySamsungIsMarkedAsLimited() {
+        Assert.assertTrue(LiveUpdate.limitedByMaker("samsung"));
+        Assert.assertTrue(LiveUpdate.limitedByMaker("Samsung"));
+        Assert.assertFalse(LiveUpdate.limitedByMaker("Google"));
+        Assert.assertFalse(LiveUpdate.limitedByMaker(null));
+    }
+
+    @Test
     public void theChipTextIsShort() {
         Assert.assertEquals("Online", LiveUpdate.chipText(false, true, 0));
         Assert.assertEquals("45%", LiveUpdate.chipText(true, false, 45));
