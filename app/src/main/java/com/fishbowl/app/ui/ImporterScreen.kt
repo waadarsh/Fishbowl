@@ -2,6 +2,7 @@ package com.fishbowl.app.ui
 
 import android.content.Context
 import android.view.View
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -48,6 +49,10 @@ object ImporterViews {
 @Composable
 private fun ImporterScreen(ui: ImporterUi, actions: ImporterActions, modifier: Modifier = Modifier) {
     ScrollingScreen(modifier) {
+        // Elsewhere back leaves the screen, which Android does itself and can preview
+        BackHandler(ui.page == ImportPage.RESULTS || ui.page == ImportPage.REVIEW || ui.page == ImportPage.DONE) {
+            actions.back()
+        }
         when (ui.page) {
             ImportPage.SOURCE -> SourcePage(ui, actions)
             ImportPage.RESULTS -> ResultsPage(ui, actions)

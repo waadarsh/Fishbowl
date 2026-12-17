@@ -91,6 +91,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.atomic.AtomicInteger;
+import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -403,6 +404,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
         setContentView(buildMainPixelShell());
         setupSystemBarsAndInsets();
+        getOnBackPressedDispatcher().addCallback(this, backCallback);
         setupNetworkMonitor();
         registerUsbReceiver();
 
@@ -541,8 +543,25 @@ public final class FishbowlActivity extends AppCompatActivity
         // Configuration changes handled without destroying or restarting activity
     }
 
-    @Override
-    public void onBackPressed() {
+    /**
+     * Back is claimed only while this screen has something to close. Otherwise Android leaves the
+     * app itself, which lets it show the predictive back preview.
+     */
+    private final OnBackPressedCallback backCallback = new OnBackPressedCallback(Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        @Override
+        public void handleOnBackPressed() {
+            handleBack();
+        }
+    };
+
+    private boolean setupShowing;
+
+    private void updateBackCallback() {
+        // Before Android 12, leaving the first screen would close it instead of keeping it
+        backCallback.setEnabled(activeTab != 0 || setupShowing || Build.VERSION.SDK_INT < Build.VERSION_CODES.S);
+    }
+
+    private void handleBack() {
         if (activeTab != 0) {
             activeTab = 0;
             updateBottomNavSelection();
@@ -654,6 +673,7 @@ public final class FishbowlActivity extends AppCompatActivity
     private void updateBottomNavSelection() {
         homeUi.setTab(activeTab);
         applySystemBarStyle();
+        updateBackCallback();
     }
 
     // -- Tab View Router (Cached & Zero-Recreation) ---------------------------
@@ -703,6 +723,8 @@ public final class FishbowlActivity extends AppCompatActivity
 
     private void setChromeVisibilityForSetup(boolean setupActive) {
         homeUi.setNavVisible(!setupActive);
+        setupShowing = setupActive;
+        updateBackCallback();
     }
 
     private View buildSetupOverlay() {

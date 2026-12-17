@@ -22,6 +22,7 @@ import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import androidx.activity.OnBackPressedCallback;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -90,6 +91,7 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
         rootLayout.setBackgroundColor(COLOR_BG);
 
         // Create WebView (invisible initially until server is RUNNING)
+        getOnBackPressedDispatcher().addCallback(this, backCallback);
         web = new WebView(this);
         web.setVisibility(View.GONE);
 
@@ -163,6 +165,7 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
                         ViewGroup.LayoutParams.MATCH_PARENT));
                 web.setVisibility(View.GONE);
                 setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                updateBackCallback();
             }
 
             @Override
@@ -176,6 +179,7 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
                 }
                 web.setVisibility(View.VISIBLE);
                 setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                updateBackCallback();
             }
         });
 
@@ -250,8 +254,16 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
             }
 
             @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                // Also reports the page changes Jellyfin makes without loading a new page
+                updateBackCallback();
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                updateBackCallback();
                 // Guarantee responsive mobile viewport for any UI missing meta tag
                 view.evaluateJavascript(
                     "(function() {" +
@@ -465,8 +477,22 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
         if (content != null) content.setBackgroundColor(Color.parseColor("#101526"));
     }
 
-    @Override
-    public void onBackPressed() {
+    /**
+     * Back is claimed only while there is a full-screen video or an earlier page to return to.
+     * Otherwise Android closes this screen and can show the predictive back preview.
+     */
+    private final OnBackPressedCallback backCallback = new OnBackPressedCallback(false) {
+        @Override
+        public void handleOnBackPressed() {
+            handleBack();
+        }
+    };
+
+    private void updateBackCallback() {
+        backCallback.setEnabled(customView != null || (web != null && web.canGoBack()));
+    }
+
+    private void handleBack() {
         if (customView != null) {
             if (customViewCallback != null) {
                 customViewCallback.onCustomViewHidden();
@@ -478,6 +504,7 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
             customView = null;
             if (web != null) web.setVisibility(View.VISIBLE);
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            updateBackCallback();
         } else if (web != null && web.canGoBack()) {
             web.goBack();
         } else {
