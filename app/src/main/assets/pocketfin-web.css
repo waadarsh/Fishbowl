@@ -43,7 +43,7 @@ html, .backgroundContainer, .dialog, .nowPlayingPlaylist, .wizardStartForm {
 
 /* Buttons are pills that tighten when pressed. */
 .emby-button.raised, .emby-button.fab, .MuiButton-root, .MuiChip-root {
-  border-radius: 999px !important;
+  border-radius: 28px !important;
   text-transform: none !important;
   font-weight: 600 !important;
   transition: border-radius 0.2s cubic-bezier(0.2, 0, 0, 1) !important;
@@ -143,4 +143,29 @@ html, .backgroundContainer, .dialog, .nowPlayingPlaylist, .wizardStartForm {
 /* Jellyfin paints these grey (#202020): the bars of full-screen dialogs and open sections. */
 .formDialogHeader:not(.formDialogHeader-clear), .formDialogFooter:not(.formDialogFooter-clear), .collapseContent {
   background-color: #181d2f !important;
+}
+
+/* Libraries page: on a narrow screen keep the button labels on one line and let the row wrap,
+   with the scan's progress bar on a line of its own. */
+#mediaLibraryPage .content-primary > .MuiStack-root > .MuiStack-root:first-child {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+#mediaLibraryPage .content-primary > .MuiStack-root > .MuiStack-root:first-child > * {
+  margin: 0 !important;
+}
+
+#mediaLibraryPage .content-primary > .MuiStack-root > .MuiStack-root:first-child > .MuiButton-root {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#mediaLibraryPage .content-primary > .MuiStack-root > .MuiStack-root:first-child > :not(.MuiButton-root) {
+  flex: 1 1 100%;
+}
+
+/* Boxes in a dialog have the dialog's own colour, so outline them. */
+.dialog .emby-input:not(:focus), .dialog .emby-textarea:not(:focus), .dialog .emby-select-withcolor:not(:focus) {
+  border-color: #454859 !important;
 }
