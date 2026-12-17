@@ -1000,6 +1000,11 @@ public final class BackupRestoreManager {
             File liveWal = new File(jfDataDir, "jellyfin.db-wal");
             File liveShm = new File(jfDataDir, "jellyfin.db-shm");
 
+            if (context != null && JellyfinReset.isPending(context)) {
+                if (!liveDb.exists()) return false; // a reset: Jellyfin is to start empty
+                JellyfinReset.setPending(context, false);
+            }
+
             if (!liveDb.exists()) {
                 return restoreFromBestBackup(context, jfDataDir, liveDb);
             }
@@ -1209,6 +1214,22 @@ public final class BackupRestoreManager {
      * to persistent external storage (PocketfinMedia/data and the backup folder)
      * with atomic file writing and strict PRAGMA quick_check integrity verification.
      */
+    /**
+     * Deletes Jellyfin's data on the backup thread, so that a copy still being written cannot put
+     * it back. The server must already be stopped. Waits, and returns false if something stayed.
+     */
+    static boolean resetJellyfinData(Context context) throws Exception {
+        return EXECUTOR.submit(() -> {
+            JellyfinReset.setPending(context, true);
+            JellyfinAccountManager.purgeAllKnownPasswords(context);
+            return JellyfinReset.wipe(TermuxConstants.TERMUX_HOME_DIR,
+                    new File(MediaStorageManager.DEFAULT_MEDIA_ROOT),
+                    getBackupDirectory(context),
+                    new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                            LEGACY_BACKUP_DIR_NAME));
+        }).get();
+    }
+
     public static void autoBackupJellyfinDatabase(Context context) {
         EXECUTOR.execute(() -> {
             try {

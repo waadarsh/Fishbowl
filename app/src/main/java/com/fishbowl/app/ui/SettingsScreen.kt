@@ -487,6 +487,12 @@ private fun BackupSection(ui: SettingsUi, actions: SettingsActions, modifier: Mo
             Button(onClick = actions::exportBackup, modifier = half) { Text("Export backup") }
             OutlinedButton(onClick = actions::restoreBackup, modifier = half) { Text("Restore…") }
         }
+        Secondary("Start Jellyfin again from its setup page. Your videos are kept.")
+        OutlinedButton(
+            onClick = actions::resetJellyfin,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        ) { Text("Reset Jellyfin…") }
     }
 }
 
