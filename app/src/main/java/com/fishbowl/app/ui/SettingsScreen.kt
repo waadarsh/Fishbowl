@@ -433,14 +433,28 @@ private fun DiagnosticsCard(actions: SettingsActions, modifier: Modifier = Modif
     }
 }
 
+private fun chipSummary(ui: SettingsUi): String {
+    val decoded = ui.videoFormats.filter { it.decode != null }.joinToString { it.name }
+    return if (decoded.isEmpty()) "Video and audio conversion" else "Video chip decodes $decoded"
+}
+
 @Composable
 private fun PlaybackSection(ui: SettingsUi, actions: SettingsActions, modifier: Modifier = Modifier) {
     Section(
         SettingsSection.PLAYBACK, "Playback and codecs",
-        "Automatic engine: H.264, HEVC, AV1, VP9", actions, modifier,
+        chipSummary(ui), actions, modifier,
     ) {
-        SpecRow("Transcoding engine", "Automatic (direct play, hardware fallback)")
-        SpecRow("Video codecs", "H.264, HEVC, AV1, VP9")
+        Heading("Video chip on this phone")
+        Secondary("Used when a player can't play a video as it is.")
+        ui.videoFormats.forEach { format ->
+            SpecRow(
+                format.name,
+                listOfNotNull(
+                    format.decode?.let { "Decodes $it" },
+                    format.encode?.let { "Encodes $it" },
+                ).joinToString("\n").ifEmpty { "Processor only" },
+            )
+        }
         SpecRow("Audio codecs", "AAC, Opus, FLAC, MP3, AC3")
         SpecRow("Subtitles", "Embedded subtitles (libass)")
         SettingRow(

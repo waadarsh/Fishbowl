@@ -488,6 +488,7 @@ public final class FishbowlActivity extends AppCompatActivity
         healthHandler.post(healthPollRunnable);
         refreshPermissionsUI();
         refreshRemoteAccess();
+        refreshVideoFormats();
         updatePasswordResetBanner(PasswordResetManager.getActiveResetInfo());
         refreshHomeAccountsUI();
 
@@ -2083,6 +2084,15 @@ public final class FishbowlActivity extends AppCompatActivity
     }
 
     private static final String TAILSCALE_PACKAGE = "com.tailscale.ipn";
+
+    /** Read once: what the chip can do does not change while the app runs. */
+    private void refreshVideoFormats() {
+        if (!settingsUi.getVideoFormats().isEmpty()) return;
+        bgExecutor.execute(() -> {
+            java.util.List<VideoSupport.Format> formats = VideoSupport.read();
+            runOnUiThread(() -> settingsUi.setVideoFormats(formats));
+        });
+    }
 
     private void refreshRemoteAccess() {
         boolean installed = getPackageManager().getLaunchIntentForPackage(TAILSCALE_PACKAGE) != null;
