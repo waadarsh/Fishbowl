@@ -6,7 +6,7 @@ We prioritize the security, integrity, and privacy of **Pocketfin**. This docume
 
 ## Supported Versions
 
-Pocketfin is in beta and has no published releases yet. Fixes go to the `develop` branch.
+Fixes go to the `main` branch and are published as releases.
 
 ---
 

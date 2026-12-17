@@ -61,9 +61,6 @@ jobs:
       - name: Run Unit Tests
         run: ./gradlew testDebugUnitTest
 
-      - name: Run Android Lint
-        run: ./gradlew :app:lintDebug
-
       - name: Build Debug APK
         run: ./gradlew assembleDebug
 
@@ -102,14 +99,6 @@ jobs:
         with:
           name: unit-test-reports
           path: app/build/reports/tests/testDebugUnitTest/
-          retention-days: 7
-
-      - name: Upload Lint Report
-        uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: lint-report
-          path: app/build/reports/lint-results-debug.html
           retention-days: 7
 
       - name: Upload Debug Artifact

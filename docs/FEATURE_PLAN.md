@@ -3,7 +3,7 @@
 Plan for this independent fork. No feature below is written yet. Paths are relative to
 `app/src/main/java/com/fishbowl/app/`.
 
-The base is `develop`: the upstream 1.4.10-beta.2 code, plus our stability fixes and video chip
+The base is `main`: the upstream 1.4.10-beta.2 code, plus our stability fixes and video chip
 transcoding. We do not follow the upstream rewrite. Single fixes can still be copied from it later,
 since both are GPL v3.
 

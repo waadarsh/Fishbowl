@@ -38,7 +38,7 @@ Contributions to project documentation, technical guides, and code comments are 
 To contribute code to Pocketfin:
 
 1. **Fork the Repository:** Create your own fork on GitHub.
-2. **Branch from develop:** `git checkout -b feature/your-feature-name develop`
+2. **Branch from main:** `git checkout -b feature/your-feature-name main`
 3. **Make Surgical Edits:** Keep changes targeted and modular. Avoid unnecessary formatting churn.
 4. **Adhere to Code Style:**
    - Screens are Jetpack Compose with Material 3 Expressive; use the theme colours and `Dimens`.
@@ -47,7 +47,7 @@ To contribute code to Pocketfin:
 5. **Verify on Physical Hardware:**
    - Build and test on a physical ARM64 Android device.
    - Confirm `./gradlew assembleDebug` and `./gradlew assembleRelease -PvalidateReleaseCompilation=true` pass with zero errors.
-6. **Submit a Pull Request:** Open a PR against `develop` with a clear explanation of changes, test evidence, and related issue numbers.
+6. **Submit a Pull Request:** Open a PR against `main` with a clear explanation of changes, test evidence, and related issue numbers.
 
 ---
 
