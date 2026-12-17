@@ -37,7 +37,10 @@ mode=software decoder= rate= gop=
 if [ $chip = 1 ]; then
     # Codec name and frame rate of the video stream, as "hevc,24000/1001"
     probe=$("$here/ffprobe" -v error -select_streams v:0 -show_entries stream=codec_name,r_frame_rate \
-        -of csv=p=0 "$input" </dev/null 2>/dev/null | head -n 1)
+        -of csv=p=0 "$input" </dev/null 2>/dev/null)
+    # First line only, using the shell itself: Android will not run head from the app's storage
+    probe=${probe%%'
+'*}
 
     # 10-bit tone mapping needs the software decoder's frames
     decoder=

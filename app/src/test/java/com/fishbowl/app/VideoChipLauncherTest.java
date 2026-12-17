@@ -37,9 +37,19 @@ public class VideoChipLauncherTest {
         write(new File(bin, "ffmpeg.bin"), "#!/bin/sh\necho \"$*\" >> \"${0%/*}/calls\"\n");
         write(new File(root, "use-video-chip"), "");
 
+        // Android will not run the bundle's own helpers, such as head, from the app's storage
+        File broken = new File(root, "broken");
+        assertTrue(broken.mkdirs());
+        write(new File(broken, "head"), "#!/bin/sh\necho 'head: Permission denied' >&2\nexit 126\n");
+
         ProcessBuilder run = new ProcessBuilder("sh", bin.getPath().replace('\\', '/') + "/ffmpeg",
                 "-i", "in.mkv", "-codec:v:0", "libx264", "out.ts");
         run.redirectErrorStream(true);
+        String path = "PATH";
+        for (String name : run.environment().keySet()) {
+            if (name.equalsIgnoreCase(path)) path = name;
+        }
+        run.environment().put(path, broken.getAbsolutePath() + File.pathSeparator + run.environment().get(path));
         Process process;
         try {
             process = run.start();
