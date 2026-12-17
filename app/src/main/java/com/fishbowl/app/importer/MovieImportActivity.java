@@ -24,6 +24,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 
+import com.fishbowl.app.ImportService;
 import com.fishbowl.app.MediaStorageManager;
 import com.fishbowl.app.StorageDriveHelper;
 import com.fishbowl.app.ui.ButtonKind;
@@ -606,6 +607,7 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
         batchWasMove = ui.getMove();
         batch = new BatchImport(new ManagerEngine(getApplicationContext(), batchWasMove, CONFLICTS[ui.getConflict()]), items);
         watchBatch();
+        ImportService.track(getApplicationContext(), batch, batchWasMove);
         batch.start();
     }
 
@@ -627,12 +629,7 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
             return;
         }
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        int done = current.imported().size();
-        String summary = done + " of " + current.total() + (batchWasMove ? " moved" : " copied");
-        if (current.skipped() > 0) summary += " · " + current.skipped() + " skipped";
-        if (current.failed() > 0) summary += " · " + current.failed() + " failed";
-        if (current.isCancelled()) summary += " · cancelled";
-        ui.setSummaryTitle(summary);
+        ui.setSummaryTitle(current.summary(batchWasMove));
         ui.setSummaryLines(new ArrayList<>(current.problems()));
         ui.setPage(ImportPage.DONE);
         refreshHistoryUI();
@@ -649,6 +646,7 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
             batch.setListener(null);
             batch = null;
         }
+        ImportService.clearResult(this);
         search++;
         found.clear();
         ui.setPage(ImportPage.SOURCE);

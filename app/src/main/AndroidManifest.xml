@@ -23,6 +23,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -149,6 +150,11 @@
         </service>
 
         <!-- Native Android Quick Settings Tile (Jellyfin Server Controller) -->
+        <service
+            android:name="com.fishbowl.app.ImportService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false" />
+
         <service
             android:name="com.fishbowl.app.FishbowlQuickSettingsTileService"
             android:label="@string/quick_settings_tile_label"
