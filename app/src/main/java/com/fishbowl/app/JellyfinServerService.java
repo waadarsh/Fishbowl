@@ -81,6 +81,10 @@ public class JellyfinServerService extends Service implements JellyfinController
         getSharedPreferences(PREF_NAME, MODE_PRIVATE).edit().putBoolean(KEY_STACK_ACTIVE, active).apply();
     }
 
+    private static final String ACTION_LIVE_DISMISSED = "com.fishbowl.app.LIVE_UPDATE_DISMISSED";
+    /** Set when the Live Update is swiped away; it stays an ordinary notification until a new start. */
+    private boolean liveDismissed;
+
     // -- Lifecycle -------------------------------------------------------------
 
     @Override
@@ -99,7 +103,12 @@ public class JellyfinServerService extends Service implements JellyfinController
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null) {
             String action = intent.getAction();
+            if (ACTION_LIVE_DISMISSED.equals(action)) {
+                liveDismissed = true;
+                return START_STICKY;
+            }
             if (ACTION_START_JELLYFIN.equals(action) || ACTION_START.equals(action)) {
+                liveDismissed = false;
                 Log.i(TAG, "Service received START_JELLYFIN - launching Jellyfin server only");
                 setStackActivePref(true);
                 hasStarted = true;
@@ -490,7 +499,18 @@ public class JellyfinServerService extends Service implements JellyfinController
             builder.addAction(R.drawable.ic_stop, "Stop", stopPi);
         }
 
-        return builder.build();
+        if (!LiveUpdate.wanted(Build.VERSION.SDK_INT, isFailed, liveDismissed)) {
+            return builder.build();
+        }
+        Intent dismissed = new Intent(this, JellyfinServerService.class);
+        dismissed.setAction(ACTION_LIVE_DISMISSED);
+        builder.setDeleteIntent(PendingIntent.getService(
+                this, 4, dismissed,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        Notification plain = builder.build();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return plain;
+        int percent = isInitializing && controller != null ? controller.getBootstrapProgressPercent() : 0;
+        return LiveUpdate.promote(this, plain, isInitializing, isAnyRunning, percent);
     }
 
     private void createNotificationChannel() {
