@@ -32,6 +32,7 @@ public final class BatchImport {
     private final List<ImportPlanner.Item> imported = new ArrayList<>();
     private final List<String> problems = new ArrayList<>();
     private Listener listener;
+    private Listener watcher;
     private int index;
     private long finishedBytes;
     private long currentBytes;
@@ -48,6 +49,11 @@ public final class BatchImport {
 
     public void setListener(Listener listener) {
         this.listener = listener;
+    }
+
+    /** A second listener that stays when the screen goes away, for the notification. */
+    public void setWatcher(Listener watcher) {
+        this.watcher = watcher;
     }
 
     public void start() {
@@ -100,6 +106,7 @@ public final class BatchImport {
 
     private void changed() {
         if (listener != null) listener.changed(this);
+        if (watcher != null) watcher.changed(this);
     }
 
     public boolean isFinished() {
@@ -147,5 +154,14 @@ public final class BatchImport {
 
     public List<String> problems() {
         return problems;
+    }
+
+    /** One line for a finished import: "3 of 4 copied · 1 failed". */
+    public String summary(boolean move) {
+        String text = imported.size() + " of " + total() + (move ? " moved" : " copied");
+        if (skipped > 0) text += " · " + skipped + " skipped";
+        if (failed > 0) text += " · " + failed + " failed";
+        if (cancelled) text += " · cancelled";
+        return text;
     }
 }

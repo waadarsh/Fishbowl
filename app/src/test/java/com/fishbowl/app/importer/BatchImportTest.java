@@ -72,4 +72,20 @@ public class BatchImportTest {
         Assert.assertEquals(2, engine.started.size());
         Assert.assertEquals(2, batch.notStarted());
     }
+
+    @Test
+    public void theWatcherStaysAndTheSummaryCountsEveryOutcome() {
+        FakeEngine engine = new FakeEngine();
+        BatchImport batch = new BatchImport(engine, Arrays.asList(item("a.mkv"), item("b.mkv"), item("c.mkv")));
+        final int[] seen = {0};
+        batch.setWatcher(current -> seen[0]++);
+        batch.setListener(null);
+        batch.start();
+        engine.current.finished(BatchImport.Result.DONE, null);
+        engine.current.finished(BatchImport.Result.FAILED, "no space");
+        engine.current.finished(BatchImport.Result.CANCELLED, null);
+
+        Assert.assertTrue(seen[0] >= 4);
+        Assert.assertEquals("1 of 3 moved · 1 failed · cancelled", batch.summary(true));
+    }
 }

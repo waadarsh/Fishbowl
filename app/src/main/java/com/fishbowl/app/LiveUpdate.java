@@ -33,6 +33,15 @@ public final class LiveUpdate {
         return Math.max(0, Math.min(100, percent));
     }
 
+    /** A job with a known share done, such as an import. */
+    static void applyProgress(NotificationCompat.Builder builder, int percent) {
+        builder.setStyle(new NotificationCompat.ProgressStyle()
+                .setProgressSegments(Collections.singletonList(new NotificationCompat.ProgressStyle.Segment(100)))
+                .setProgress(clamp(percent)));
+        builder.setShortCriticalText(clamp(percent) + "%");
+        builder.setRequestPromotedOngoing(true);
+    }
+
     static void apply(NotificationCompat.Builder builder, boolean initializing, boolean running, int percent) {
         if (initializing) {
             builder.setStyle(new NotificationCompat.ProgressStyle()
