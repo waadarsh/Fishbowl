@@ -73,6 +73,12 @@ html, .backgroundContainer, .dialog, .nowPlayingPlaylist, .wizardStartForm {
   border-radius: 16px !important;
   color: #e2e2ef !important;
   min-height: 48px;
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+}
+
+.emby-select-withcolor {
+  padding-right: 40px !important; /* room for the arrow */
 }
 
 .emby-input:focus, .emby-textarea:focus, .emby-select-withcolor:focus {
