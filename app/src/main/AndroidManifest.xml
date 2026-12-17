@@ -87,7 +87,7 @@
             android:name="com.fishbowl.app.JellyfinWebActivity"
             android:exported="false"
             android:label="Fishbowl Web"
-            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
+            android:theme="@style/Theme.Pocketfin.Web"
             android:configChanges="orientation|screenSize|smallestScreenSize|density|screenLayout|keyboard|keyboardHidden|navigation|uiMode|fontScale|fontWeightAdjustment|locale|layoutDirection" />
 
 

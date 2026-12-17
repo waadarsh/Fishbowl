@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The Jellyfin web screen. Its drop-down lists are Android dialogs, which page CSS cannot reach. -->
+    <style name="Theme.Pocketfin.Web" parent="Theme.TermuxApp.DayNight.NoActionBar">
+        <item name="android:alertDialogTheme">@style/Theme.Pocketfin.WebDialog</item>
+    </style>
+
+    <!-- Colours match ui/PocketfinTheme.kt (dark), like the pages behind it. -->
+    <style name="Theme.Pocketfin.WebDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/web_dialog_background</item>
+        <item name="android:colorAccent">#E5B4F6</item>
+        <item name="android:colorControlActivated">#E5B4F6</item>
+        <item name="android:colorControlNormal">#C6C5D8</item>
+        <item name="android:textColorPrimary">#E2E2EF</item>
+    </style>
+</resources>

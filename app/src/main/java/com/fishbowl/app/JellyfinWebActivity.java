@@ -374,6 +374,8 @@ public final class JellyfinWebActivity extends AppCompatActivity implements Jell
     private void applyTheme(String url) {
         if (web != null && isLocalServiceUrl(url) && WebTheme.appliesTo(url)) {
             web.evaluateJavascript(WebTheme.script(this), null);
+            String picker = WebFolderPicker.script(this);
+            if (picker != null) web.evaluateJavascript(picker, null);
         }
     }
 
