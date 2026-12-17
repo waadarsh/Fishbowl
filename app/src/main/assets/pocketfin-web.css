@@ -282,3 +282,59 @@ html .emby-input:focus, html .emby-textarea:focus, html .emby-select-withcolor:f
 .localUsers .cardBox {
   height: auto !important;
 }
+
+/* Drop-down lists as Material menus instead of Android's old radio pop-up. An older web engine
+   ignores "base-select" and keeps the system list. */
+html select.emby-select-withcolor {
+  appearance: base-select;
+  align-items: center;
+}
+
+html select.emby-select-withcolor::picker-icon {
+  display: none; /* Jellyfin draws its own arrow */
+}
+
+html select.emby-select-withcolor::picker(select) {
+  appearance: base-select;
+  background: #272c3f;
+  color: #e2e2ef;
+  border: 1px solid #454859;
+  border-radius: 16px;
+  padding: 8px;
+  max-height: 60vh;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+html select.emby-select-withcolor > option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background: transparent;
+}
+
+html select.emby-select-withcolor > option::checkmark {
+  order: 1;
+}
+
+html select.emby-select-withcolor > option:checked {
+  background: #5e2c73;
+  color: #f8d8ff;
+  font-weight: 600;
+}
+
+/* A dialog's buttons share one row, so the fields stay visible above the keyboard. */
+.dialog .formDialogFooter:not(.formDialogFooter-vertical) {
+  flex-wrap: nowrap;
+  padding: 8px 12px !important;
+}
+
+.dialog .formDialogFooter:not(.formDialogFooter-vertical) > .formDialogFooterItem {
+  flex: 1 1 0 !important;
+  min-width: 0;
+  max-width: 20em;
+  margin: 0 4px !important;
+}
