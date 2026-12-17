@@ -1,6 +1,7 @@
 package com.fishbowl.app.ui
 
 import android.content.Context
+import android.os.Build
 import android.view.View
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -63,6 +64,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.semantics.Role
+import com.fishbowl.app.LiveUpdate
 
 object SettingsViews {
     @JvmStatic
@@ -315,9 +317,20 @@ private fun PermissionsSection(ui: SettingsUi, actions: SettingsActions, modifie
             if (state.notifications) "Granted" else "Required", state.notifications, onClick = actions::grantNotifications,
         )
         state.liveUpdate?.let { on ->
+            val limited = LiveUpdate.limitedByMaker(Build.MANUFACTURER)
             PermissionRow(
-                "Live Update", "Shows the server in the status bar and, where the phone allows, the Now Bar.",
-                if (on) "On" else "Off", on.takeIf { it }, onClick = actions::openLiveUpdateSettings,
+                "Live Update",
+                if (limited) {
+                    "Samsung shows only apps it has approved in the status bar and Now Bar, so the server may not appear there."
+                } else {
+                    "Shows the server in the status bar and on the lock screen, where the phone allows it."
+                },
+                when {
+                    !on -> "Off"
+                    limited -> "Limited"
+                    else -> "On"
+                },
+                if (on && !limited) true else null, onClick = actions::openLiveUpdateSettings,
             )
         }
         PermissionRow(

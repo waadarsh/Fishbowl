@@ -24,6 +24,11 @@ public final class LiveUpdate {
         return "Wait";
     }
 
+    /** Samsung's One UI shows Live Updates only for apps on its own list, whatever Android allows. */
+    public static boolean limitedByMaker(String manufacturer) {
+        return "samsung".equalsIgnoreCase(manufacturer);
+    }
+
     static int clamp(int percent) {
         return Math.max(0, Math.min(100, percent));
     }
