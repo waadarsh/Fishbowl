@@ -54,6 +54,7 @@ public final class UpdateManager {
     private static final String KEY_LATEST_VER_NAME = "latest_version_name";
     private static final String KEY_READY_CODE = "ready_version_code";
     private static final String KEY_READY_SIZE = "ready_apk_size";
+    private static final String KEY_READY_INSTALL = "ready_for_install_time";
     private static final String KEY_UPDATE_CHANNEL = "update_channel";
     public static final String CHANNEL_STABLE = "stable";
     public static final String CHANNEL_BETA = "beta";
@@ -118,14 +119,49 @@ public final class UpdateManager {
         restoreReadyDownload(context.getApplicationContext());
     }
 
-    /** A checked download outlives the app being closed, until it is installed. */
+    /** A checked download outlives the app being closed, until something is installed. */
     private void restoreReadyDownload(Context context) {
-        int code = prefs.getInt(KEY_READY_CODE, -1);
-        if (code <= 0 || context == null || code <= getCurrentVersionCode(context)) return;
-        File apk = new File(new File(context.getCacheDir(), "updates"), "Pocketfin-update.apk");
-        if (apk.length() != prefs.getLong(KEY_READY_SIZE, -1)) return;
+        if (context == null || prefs.getInt(KEY_READY_CODE, -1) <= 0) return;
+        File apk = readyApk(context);
+        if (apk == null) return;
         downloadedApkFile = apk;
         currentState = State.VERIFICATION_SUCCESSFUL;
+    }
+
+    /** The checked download that is still waiting to be installed, or null. */
+    private File readyApk(Context context) {
+        File apk = new File(new File(context.getCacheDir(), "updates"), "Pocketfin-update.apk");
+        boolean waiting = isStillWaiting(apk.length(), prefs.getLong(KEY_READY_SIZE, -1),
+                installTime(context), prefs.getLong(KEY_READY_INSTALL, -1));
+        return waiting ? apk : null;
+    }
+
+    /** The file must be whole, and the app not installed again since it was downloaded. */
+    static boolean isStillWaiting(long fileSize, long readySize, long installTime, long readyInstallTime) {
+        return fileSize > 0 && fileSize == readySize && installTime == readyInstallTime;
+    }
+
+    private static long installTime(Context context) {
+        try {
+            return context.getPackageManager().getPackageInfo(context.getPackageName(), 0).lastUpdateTime;
+        } catch (PackageManager.NameNotFoundException e) {
+            return 0;
+        }
+    }
+
+    /** What a finished check should show for a release with this version code. */
+    static State stateAfterCheck(int latest, int current, int ready) {
+        if (ready > 0 && ready == latest) return State.VERIFICATION_SUCCESSFUL;
+        return latest > current ? State.UPDATE_AVAILABLE : State.UP_TO_DATE;
+    }
+
+    /** Offers the install again where the release found is the one already downloaded. */
+    private void showCheckResult(Context context) {
+        int ready = prefs.getInt(KEY_READY_CODE, -1);
+        File apk = ready > 0 ? readyApk(context) : null;
+        State state = stateAfterCheck(latestVersionCode, getCurrentVersionCode(context), apk == null ? -1 : ready);
+        if (state == State.VERIFICATION_SUCCESSFUL) downloadedApkFile = apk;
+        notifyStateChanged(state);
     }
 
     public static synchronized UpdateManager getInstance(Context context) {
@@ -248,12 +284,7 @@ public final class UpdateManager {
         long now = System.currentTimeMillis();
 
         if (!forceCheck && (now - lastCheck < CACHE_DURATION_MS) && latestVersionCode > 0) {
-            int currentCode = getCurrentVersionCode(context);
-            if (latestVersionCode > currentCode) {
-                notifyStateChanged(State.UPDATE_AVAILABLE);
-            } else {
-                notifyStateChanged(State.UP_TO_DATE);
-            }
+            showCheckResult(context);
             return;
         }
 
@@ -389,12 +420,7 @@ public final class UpdateManager {
                             .putString(KEY_LATEST_VER_NAME, latestVersionName)
                             .apply();
 
-                    int currentCode = getCurrentVersionCode(context);
-                    if (latestVersionCode > currentCode) {
-                        notifyStateChanged(State.UPDATE_AVAILABLE);
-                    } else {
-                        notifyStateChanged(State.UP_TO_DATE);
-                    }
+                    showCheckResult(context);
                 } else if (responseCode == 404 || responseCode == 403) {
                     notifyStateChanged(State.RELEASE_UNAVAILABLE);
                 } else {
@@ -504,7 +530,7 @@ public final class UpdateManager {
 
         isDownloading = true;
         cancelRequested = false;
-        prefs.edit().remove(KEY_READY_CODE).remove(KEY_READY_SIZE).apply();
+        prefs.edit().remove(KEY_READY_CODE).remove(KEY_READY_SIZE).remove(KEY_READY_INSTALL).apply();
         synchronized (this) {
             downloadedBytes = 0;
         }
@@ -707,7 +733,8 @@ public final class UpdateManager {
 
             Log.i(TAG, "Package archive structural, identity, and signature verification succeeded for " + archiveInfo.packageName);
             prefs.edit().putInt(KEY_READY_CODE, archiveInfo.versionCode)
-                    .putLong(KEY_READY_SIZE, downloadedApkFile.length()).apply();
+                    .putLong(KEY_READY_SIZE, downloadedApkFile.length())
+                    .putLong(KEY_READY_INSTALL, installTime(context)).apply();
             notifyStateChanged(State.VERIFICATION_SUCCESSFUL);
 
         } catch (Throwable t) {
