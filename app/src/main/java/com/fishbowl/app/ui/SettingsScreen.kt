@@ -214,6 +214,9 @@ private fun General(ui: SettingsUi, actions: SettingsActions, modifier: Modifier
         SettingRow("Start on app launch", "Start the Jellyfin server when you open Pocketfin") {
             Switch(checked = ui.autoStart, onCheckedChange = actions::setAutoStart)
         }
+        SettingRow("Pocketfin look for Jellyfin", "Themes the Jellyfin pages inside this app. Your server is not changed.") {
+            Switch(checked = ui.webTheme, onCheckedChange = actions::setWebTheme)
+        }
         SettingRow("Quick Settings tile", "Start, stop and check the server from the notification shade") {
             FilledTonalButton(onClick = actions::addQuickSettingsTile) { Text("Add tile") }
         }
