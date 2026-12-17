@@ -487,6 +487,7 @@ public final class FishbowlActivity extends AppCompatActivity
         healthHandler.removeCallbacks(healthPollRunnable);
         healthHandler.post(healthPollRunnable);
         refreshPermissionsUI();
+        refreshRemoteAccess();
         updatePasswordResetBanner(PasswordResetManager.getActiveResetInfo());
         refreshHomeAccountsUI();
 
@@ -1976,7 +1977,8 @@ public final class FishbowlActivity extends AppCompatActivity
 
     @Override
     public void sectionOpened(SettingsSection section) {
-        if (section == SettingsSection.PERMISSIONS) refreshPermissionsUI();
+        if (section == SettingsSection.REMOTE) refreshRemoteAccess();
+        else if (section == SettingsSection.PERMISSIONS) refreshPermissionsUI();
         else if (section == SettingsSection.SECURITY) refreshSecurityUsersUI();
         else if (section == SettingsSection.BACKUP) updateBackupStatusUI();
     }
@@ -2078,6 +2080,42 @@ public final class FishbowlActivity extends AppCompatActivity
     public void cancelUpdate() {
         settingsUi.setUpdateDetail("Cancelling\u2026");
         UpdateManager.getInstance(this).cancelDownload();
+    }
+
+    private static final String TAILSCALE_PACKAGE = "com.tailscale.ipn";
+
+    private void refreshRemoteAccess() {
+        boolean installed = getPackageManager().getLaunchIntentForPackage(TAILSCALE_PACKAGE) != null;
+        bgExecutor.execute(() -> {
+            String ip = NetworkUtils.getRawTailscaleIp();
+            String url = ip == null ? null : "http://" + ip + ":8096";
+            runOnUiThread(() -> settingsUi.setRemoteAccess(new RemoteAccess(installed, url)));
+        });
+    }
+
+    @Override
+    public void openTailscale() {
+        Intent app = getPackageManager().getLaunchIntentForPackage(TAILSCALE_PACKAGE);
+        if (app != null) {
+            startActivity(app);
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + TAILSCALE_PACKAGE)));
+        } catch (ActivityNotFoundException noStore) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("https://play.google.com/store/apps/details?id=" + TAILSCALE_PACKAGE)));
+            } catch (ActivityNotFoundException noBrowser) {
+                Toast.makeText(this, "Install Tailscale from your app store", Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    @Override
+    public void copyRemoteAddress() {
+        String url = settingsUi.getRemoteAccess().getUrl();
+        if (url != null) copyUrlToClipboard("Remote address", url);
     }
 
     @Override

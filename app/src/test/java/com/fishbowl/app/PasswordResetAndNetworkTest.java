@@ -48,4 +48,16 @@ public class PasswordResetAndNetworkTest {
         String tamperedDecrypted = com.fishbowl.app.security.FishbowlKeystoreCrypto.decrypt(null, tampered);
         Assert.assertNull("Tampered ciphertext should fail decryption and return null", tamperedDecrypted);
     }
+
+    @Test
+    public void onlyAVpnConnectionCountsAsTailscale() {
+        Assert.assertTrue(NetworkUtils.isTailscaleAddress("tun0", "100.85.12.34"));
+        Assert.assertTrue(NetworkUtils.isTailscaleAddress("tailscale0", "100.85.12.34"));
+        // A mobile or hotspot network using the same range
+        Assert.assertFalse(NetworkUtils.isTailscaleAddress("rmnet_data0", "100.85.12.34"));
+        Assert.assertFalse(NetworkUtils.isTailscaleAddress("wlan0", "100.85.12.34"));
+        // Some other VPN
+        Assert.assertFalse(NetworkUtils.isTailscaleAddress("tun0", "10.8.0.2"));
+        Assert.assertFalse(NetworkUtils.isTailscaleAddress(null, "100.85.12.34"));
+    }
 }

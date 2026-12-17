@@ -51,6 +51,7 @@ class SettingsUi {
     var memoryProfile by mutableStateOf("auto")
     var memorySummary by mutableStateOf("")
 
+    var remoteAccess by mutableStateOf(RemoteAccess(installed = false, url = null))
     var beta by mutableStateOf(false)
     /** Set to open Software updates and scroll to it; cleared once shown. */
     var showUpdates by mutableStateOf(false)
@@ -109,6 +110,8 @@ interface SettingsActions {
 
     fun setBetaChannel(beta: Boolean)
     fun runUpdateAction()
+    fun openTailscale()
+    fun copyRemoteAddress()
     fun cancelUpdate()
     fun forceDownload()
     fun showCompatibility()
@@ -131,4 +134,7 @@ interface SettingsActions {
     fun reportBug()
 }
 
-enum class SettingsSection { PERMISSIONS, SECURITY, PLAYBACK, MEMORY, UPDATES, BACKUP, IMPORTER, ABOUT }
+/** Whether the Tailscale app is there, and the server's address over it while it is connected. */
+data class RemoteAccess(val installed: Boolean, val url: String?)
+
+enum class SettingsSection { REMOTE, PERMISSIONS, SECURITY, PLAYBACK, MEMORY, UPDATES, BACKUP, IMPORTER, ABOUT }
