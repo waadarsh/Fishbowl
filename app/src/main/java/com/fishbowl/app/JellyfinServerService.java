@@ -116,6 +116,15 @@ public class JellyfinServerService extends Service implements JellyfinController
                 promoteToForeground(buildNotification("Jellyfin Server", "Starting...", false));
                 controller.start(getApplicationContext());
                 updateNotificationState();
+            } else if (ACTION_RESTART_ALL.equals(action)) {
+                liveDismissed = false;
+                Log.i(TAG, "Service received RESTART - restarting the server");
+                setStackActivePref(true);
+                hasStarted = true;
+                acquireLocks();
+                promoteToForeground(buildNotification("Jellyfin Server", "Restarting...", false));
+                controller.restart(getApplicationContext());
+                updateNotificationState();
             } else if (ACTION_STOP_JELLYFIN.equals(action)) {
                 Log.i(TAG, "Service received STOP_JELLYFIN - stopping Jellyfin server only");
                 setStackActivePref(false);
@@ -233,7 +242,8 @@ public class JellyfinServerService extends Service implements JellyfinController
             List<String> pendingCompanions = new ArrayList<>(); // starting or waiting to restart
 
             boolean isInitializing = (jfState == JellyfinController.State.INITIALIZING);
-            boolean isStarting = (jfState == JellyfinController.State.STARTING || isInitializing);
+            boolean isStarting = (jfState == JellyfinController.State.STARTING || isInitializing
+                    || (controller != null && controller.isRestarting()));
             boolean anyRunning = jfRunning || !activeCompanions.isEmpty();
             boolean isFailed = (jfState == JellyfinController.State.FAILED || jfState == JellyfinController.State.CRASHED || jfState == JellyfinController.State.CRASH_LOOP);
 

@@ -98,6 +98,7 @@ public class JellyfinController {
     // ── Fields ─────────────────────────────────────────────────────────────────
     /** Single-threaded command executor — serializes start/stop/restart. */
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final AtomicInteger restarts = new AtomicInteger();
 
     /** Per-launch workers for output reader + exit monitor. */
     private ExecutorService processWorkers;
@@ -687,6 +688,8 @@ public class JellyfinController {
     /** §1: Restart is stop + start. Idempotent. Resets crash-loop. */
     public void restart(final Context context) {
         setContext(context);
+        // Counted at once, so the service stays up through the stopped moment in the middle
+        restarts.incrementAndGet();
         executor.execute(() -> {
             synchronized (JellyfinController.this) {
                 if (currentState == State.CRASH_LOOP) {
@@ -694,10 +697,20 @@ public class JellyfinController {
                     appendLogLocked("Manual restart — crash loop counter reset");
                 }
             }
-            stopAndWait();
-            waitForPortRelease();
-            start(context);
+            try {
+                stopAndWait();
+                waitForPortRelease();
+                start(context);
+            } finally {
+                restarts.decrementAndGet();
+                notifyListeners();
+            }
         });
+    }
+
+    /** True from the moment a restart is asked for until the server is starting again. */
+    public boolean isRestarting() {
+        return restarts.get() > 0;
     }
 
     /** §1: Stop is idempotent. */
