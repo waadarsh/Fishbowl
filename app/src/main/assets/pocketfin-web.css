@@ -81,7 +81,8 @@ html, .backgroundContainer, .dialog, .nowPlayingPlaylist, .wizardStartForm {
   padding-right: 40px !important; /* room for the arrow */
 }
 
-.emby-input:focus, .emby-textarea:focus, .emby-select-withcolor:focus {
+/* "html" outranks Jellyfin's own blue rule, which can load after this one. */
+html .emby-input:focus, html .emby-textarea:focus, html .emby-select-withcolor:focus {
   border-color: #e5b4f6 !important;
 }
 
@@ -169,3 +170,88 @@ html, .backgroundContainer, .dialog, .nowPlayingPlaylist, .wizardStartForm {
 .dialog .emby-input:not(:focus), .dialog .emby-textarea:not(:focus), .dialog .emby-select-withcolor:not(:focus) {
   border-color: #454859 !important;
 }
+
+/* Jellyfin writes its blue straight into these: the player's seek bar, spinners, progress lines. */
+.mdl-slider-background-lower:not(.mdl-slider-background-lower-clear), .playbackProgress > div {
+  background-color: #e5b4f6 !important;
+}
+
+.mdl-slider::-webkit-slider-thumb {
+  background: #e5b4f6 !important;
+}
+
+.mdl-spinner__layer-1, .mdl-spinner__layer-2, .mdl-spinner__layer-3, .mdl-spinner__layer-4 {
+  border-color: #e5b4f6 !important;
+}
+
+.listItemIcon:not(.listItemIcon-transparent) {
+  background-color: #5e2c73 !important;
+  color: #f8d8ff !important;
+}
+
+.inputLabelFocused, .selectLabelFocused, .textareaLabelFocused {
+  color: #e5b4f6 !important;
+}
+
+/* The rounded fields need no underline. */
+.MuiFilledInput-root::before, .MuiFilledInput-root::after {
+  display: none !important;
+}
+
+/* Menus and drawers: without this overlay they turn grey. */
+.MuiPaper-root {
+  background-image: none !important;
+}
+
+.MuiMenu-paper, .MuiPopover-paper {
+  background-color: #272c3f !important;
+}
+
+/* The filter panel's sections are one list, not separate pills. */
+.MuiPopover-paper .MuiAccordion-root {
+  border-radius: 0 !important;
+}
+
+/* Joined buttons are round only at the two ends. */
+.MuiButtonGroup-root .MuiButton-root {
+  border-radius: 0 !important;
+}
+
+.MuiButtonGroup-root > .MuiButton-root:first-child {
+  border-radius: 28px 0 0 28px !important;
+}
+
+.MuiButtonGroup-root > .MuiButton-root:last-child {
+  border-radius: 0 28px 28px 0 !important;
+}
+
+/* Tables (Devices, Activity) and their tool bars. */
+.MuiTableContainer-root, .MuiTableHead-root, .MuiTableRow-root, .MuiTableCell-root,
+.MuiPaper-root:has(.MuiTable-root), .MuiPaper-root:has(.MuiTable-root) > .MuiBox-root {
+  background-color: #1c2134 !important;
+}
+
+/* Dashboard panels and lists. */
+.MuiPaper-rounded:not(.MuiCard-root):not(.MuiAccordion-root):not(.MuiDialog-paper):not(.MuiMenu-paper):not(.MuiPopover-paper),
+.MuiList-root:not(.MuiMenu-list) {
+  border-radius: 16px !important;
+  overflow: hidden;
+}
+
+/* Round icons in lists: scheduled tasks, activity. */
+.MuiList-root .MuiAvatar-root {
+  background-color: #5e2c73 !important;
+  color: #f8d8ff !important;
+}
+
+.MuiChip-root.MuiChip-colorInfo {
+  background-color: #5e2c73 !important;
+  color: #f8d8ff !important;
+}
+
+/* The plain colours behind cards without a picture. */
+.defaultCardBackground1 { background-color: #44285a !important; }
+.defaultCardBackground2 { background-color: #5e2c73 !important; }
+.defaultCardBackground3 { background-color: #3a3f66 !important; }
+.defaultCardBackground4 { background-color: #2f3552 !important; }
+.defaultCardBackground5 { background-color: #573a5c !important; }
