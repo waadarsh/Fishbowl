@@ -314,6 +314,12 @@ private fun PermissionsSection(ui: SettingsUi, actions: SettingsActions, modifie
             "Server notification", "Keeps the server's notification, which protects it in the background.",
             if (state.notifications) "Granted" else "Required", state.notifications, onClick = actions::grantNotifications,
         )
+        state.liveUpdate?.let { on ->
+            PermissionRow(
+                "Live Update", "Shows the server in the status bar and, where the phone allows, the Now Bar.",
+                if (on) "On" else "Off", on.takeIf { it }, onClick = actions::openLiveUpdateSettings,
+            )
+        }
         PermissionRow(
             "Background survival and autostart", "Open the phone's battery and autostart manager.",
             "Configure", null, onClick = actions::openBackgroundSettings,

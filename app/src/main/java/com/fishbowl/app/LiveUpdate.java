@@ -1,12 +1,6 @@
 package com.fishbowl.app;
 
-import android.annotation.SuppressLint;
-import android.app.Notification;
-import android.content.Context;
-import android.os.Build;
-import android.os.Bundle;
-
-import androidx.annotation.RequiresApi;
+import androidx.core.app.NotificationCompat;
 
 import java.util.Collections;
 
@@ -34,21 +28,13 @@ public final class LiveUpdate {
         return Math.max(0, Math.min(100, percent));
     }
 
-    @RequiresApi(36)
-    @SuppressLint("InlinedApi") // the extra is only a string; Android 16.0 ignores it
-    static Notification promote(Context context, Notification notification, boolean initializing,
-                                boolean running, int percent) {
-        Notification.Builder builder = Notification.Builder.recoverBuilder(context, notification);
+    static void apply(NotificationCompat.Builder builder, boolean initializing, boolean running, int percent) {
         if (initializing) {
-            builder.setStyle(new Notification.ProgressStyle()
-                    .setProgressSegments(Collections.singletonList(new Notification.ProgressStyle.Segment(100)))
+            builder.setStyle(new NotificationCompat.ProgressStyle()
+                    .setProgressSegments(Collections.singletonList(new NotificationCompat.ProgressStyle.Segment(100)))
                     .setProgress(clamp(percent)));
         }
         builder.setShortCriticalText(chipText(initializing, running, percent));
-        // Set as an extra: the method of the same name only arrived in Android 16's second release.
-        Bundle extras = new Bundle();
-        extras.putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true);
-        builder.addExtras(extras);
-        return builder.build();
+        builder.setRequestPromotedOngoing(true);
     }
 }

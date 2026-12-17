@@ -23,6 +23,8 @@ data class Permissions(
     val notifications: Boolean,
     val allGranted: Boolean,
     val nextLabel: String,
+    /** Whether Android lets the server show as a Live Update; null where it has no such thing. */
+    val liveUpdate: Boolean?,
 )
 
 data class Account(val name: String, val admin: Boolean, val hasPassword: Boolean)
@@ -83,6 +85,7 @@ interface SettingsActions {
     fun grantStorage()
     fun grantBattery()
     fun grantNotifications()
+    fun openLiveUpdateSettings()
     fun openBackgroundSettings()
 
     fun refreshAccounts()

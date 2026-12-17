@@ -499,18 +499,17 @@ public class JellyfinServerService extends Service implements JellyfinController
             builder.addAction(R.drawable.ic_stop, "Stop", stopPi);
         }
 
-        if (!LiveUpdate.wanted(Build.VERSION.SDK_INT, isFailed, liveDismissed)) {
-            return builder.build();
+        if (LiveUpdate.wanted(Build.VERSION.SDK_INT, isFailed, liveDismissed)) {
+            Intent dismissed = new Intent(this, JellyfinServerService.class);
+            dismissed.setAction(ACTION_LIVE_DISMISSED);
+            builder.setDeleteIntent(PendingIntent.getService(
+                    this, 4, dismissed,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            int percent = isInitializing && controller != null ? controller.getBootstrapProgressPercent() : 0;
+            LiveUpdate.apply(builder, isInitializing, isAnyRunning, percent);
         }
-        Intent dismissed = new Intent(this, JellyfinServerService.class);
-        dismissed.setAction(ACTION_LIVE_DISMISSED);
-        builder.setDeleteIntent(PendingIntent.getService(
-                this, 4, dismissed,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-        Notification plain = builder.build();
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return plain;
-        int percent = isInitializing && controller != null ? controller.getBootstrapProgressPercent() : 0;
-        return LiveUpdate.promote(this, plain, isInitializing, isAnyRunning, percent);
+
+        return builder.build();
     }
 
     private void createNotificationChannel() {
