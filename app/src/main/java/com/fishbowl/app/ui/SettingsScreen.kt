@@ -102,6 +102,7 @@ private fun SettingsScreen(ui: SettingsUi, actions: SettingsActions, modifier: M
                 General(ui, actions)
                 Storage(ui, actions)
                 ui.drives.forEach { DriveCard(it, ui.syncing, actions) }
+                RemoteSection(ui, actions)
                 PermissionsSection(ui, actions)
                 SecuritySection(ui, actions)
                 DiagnosticsCard(actions)
@@ -450,6 +451,45 @@ private fun PlaybackSection(ui: SettingsUi, actions: SettingsActions, modifier: 
         }
         SettingRow("Engine diagnostics", "Benchmark video and audio transcoding") {
             FilledTonalButton(onClick = actions::showBenchmarks) { Text("Benchmarks") }
+        }
+    }
+}
+
+@Composable
+private fun RemoteSection(ui: SettingsUi, actions: SettingsActions, modifier: Modifier = Modifier) {
+    val remote = ui.remoteAccess
+    Section(
+        SettingsSection.REMOTE, "Remote access",
+        when {
+            remote.url != null -> "Tailscale is connected"
+            remote.installed -> "Tailscale is not connected"
+            else -> "Watch away from home with Tailscale"
+        },
+        actions, modifier,
+    ) {
+        if (remote.url != null) {
+            SettingRow("Address away from home", remote.url) {
+                FilledTonalButton(onClick = actions::copyRemoteAddress) { Text("Copy") }
+            }
+            Text(
+                "On the device you watch from, install Tailscale, sign in to the same account " +
+                    "and connect. Then add this address in your Jellyfin player. " +
+                    "Keep the server running here.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        } else {
+            Text(
+                "Tailscale is a free app that links your own devices privately, with no router " +
+                    "setup.\n\n1. Install it on this phone and on each device you watch from.\n" +
+                    "2. Sign in to the same account on all of them.\n" +
+                    "3. Connect, then come back here for the address.\n\n" +
+                    "To stay reachable, turn on Always-on VPN for Tailscale in Android's VPN settings. " +
+                    "Android allows one VPN at a time.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Button(onClick = actions::openTailscale, Modifier.fillMaxWidth()) {
+            Text(if (remote.installed || remote.url != null) "Open Tailscale" else "Get Tailscale")
         }
     }
 }

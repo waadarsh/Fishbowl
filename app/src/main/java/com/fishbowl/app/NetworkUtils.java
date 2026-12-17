@@ -76,7 +76,7 @@ public class NetworkUtils {
                         String ip = addr.getHostAddress();
                         if (ip == null) continue;
                         if (ip.startsWith("192.0.0.")) continue; // cellular / CLAT
-                        if (isTailscaleIp(ip)) {
+                        if (isTailscaleAddress(name, ip)) {
                             list.add(new LanEndpoint(name, ip, "Tailscale"));
                         } else if (!isTun) {
                             if (ip.startsWith("100.64.")) continue; // non-Tailscale carrier CGNAT
@@ -276,6 +276,16 @@ public class NetworkUtils {
     /**
      * Resolves the active Tailscale IPv4 address if connected to a Tailnet.
      */
+    /**
+     * Mobile networks hand out addresses from the same range as Tailscale, so the address only
+     * counts on a VPN connection.
+     */
+    static boolean isTailscaleAddress(String interfaceName, String ip) {
+        if (interfaceName == null || !isTailscaleIp(ip)) return false;
+        String name = interfaceName.toLowerCase(Locale.ROOT);
+        return name.startsWith("tun") || name.startsWith("tailscale");
+    }
+
     public static String getRawTailscaleIp() {
         try {
             Enumeration<NetworkInterface> ifaces = NetworkInterface.getNetworkInterfaces();
@@ -288,7 +298,7 @@ public class NetworkUtils {
                     InetAddress addr = addrs.nextElement();
                     if (!addr.isLoopbackAddress() && addr instanceof Inet4Address) {
                         String ip = addr.getHostAddress();
-                        if (isTailscaleIp(ip)) {
+                        if (isTailscaleAddress(intf.getName(), ip)) {
                             return ip;
                         }
                     }
