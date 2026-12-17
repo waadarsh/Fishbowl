@@ -940,12 +940,8 @@ public final class FishbowlActivity extends AppCompatActivity
         errorCardDismissed = false;
         homeUi.setRestartEnabled(false);
         homeUi.setStopEnabled(false);
-        controller.stop();
-        triggerServerAction(JellyfinServerService.ACTION_STOP_JELLYFIN);
-        mainHandler.postDelayed(() -> {
-            controller.start(getApplicationContext());
-            triggerServerAction(JellyfinServerService.ACTION_START_JELLYFIN);
-        }, 1600);
+        // The controller starts the server again only once the old one has gone, however long that takes
+        triggerServerAction(JellyfinServerService.ACTION_RESTART_ALL);
     }
 
     @Override
@@ -1246,7 +1242,8 @@ public final class FishbowlActivity extends AppCompatActivity
         svc.setAction(action);
         if (JellyfinServerService.ACTION_START.equals(action)
                 || JellyfinServerService.ACTION_START_JELLYFIN.equals(action)
-                || JellyfinServerService.ACTION_START_ALL.equals(action)) {
+                || JellyfinServerService.ACTION_START_ALL.equals(action)
+                || JellyfinServerService.ACTION_RESTART_ALL.equals(action)) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 startForegroundService(svc);
             } else {
