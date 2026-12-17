@@ -3679,11 +3679,11 @@ public final class FishbowlActivity extends AppCompatActivity
                 break;
             case UP_TO_DATE:
                 if (manager.getLatestVersionCode() > 0 && currentCode > manager.getLatestVersionCode()) {
-                    settingsUi.setUpdateStatus(verInfo + "Status: You are running an active development build (Build " + currentCode + "), which is newer than the latest GitHub release (Build " + manager.getLatestVersionCode() + "). All integrated companion services are up to date.");
+                    settingsUi.setUpdateStatus(verInfo + "Status: You are running an active development build (Build " + currentCode + "), which is newer than the latest GitHub release (Build " + manager.getLatestVersionCode() + ").");
                 } else if (manager.getLatestVersionCode() > 0 && currentCode == manager.getLatestVersionCode()) {
-                    settingsUi.setUpdateStatus(verInfo + "Status: You're running the latest official release for " + channelLabel + ". All integrated companion services are up to date.");
+                    settingsUi.setUpdateStatus(verInfo + "Status: You're running the latest official release for " + channelLabel + ".");
                 } else {
-                    settingsUi.setUpdateStatus(verInfo + "Status: Your app and all integrated services are up to date.");
+                    settingsUi.setUpdateStatus(verInfo + "Status: Pocketfin is up to date.");
                 }
                 settingsUi.setUpdateButton("Check for updates");
                 updateAction = () -> manager.checkForUpdates(this, true);

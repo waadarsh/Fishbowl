@@ -12,7 +12,7 @@
 <p align="center">
   <a href="https://github.com/waadarsh/Pocketfin/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/waadarsh/Pocketfin/build.yml?branch=develop&style=flat-square&label=build" alt="Build status" /></a>
   <img src="https://img.shields.io/badge/version-1.0.0--beta.2-00A4DC?style=flat-square" alt="Version 1.0.0-beta.2" />
-  <img src="https://img.shields.io/badge/Android-7.0%2B%20ARM64-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 7.0 or newer, ARM64" />
+  <img src="https://img.shields.io/badge/Android-10%2B%20ARM64-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10 or newer, ARM64" />
   <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin-12.3.0-9B59B6?style=flat-square&logo=jellyfin&logoColor=white" alt="Jellyfin 12.3.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL%20v3.0-F1C40F?style=flat-square" alt="GPL v3.0" /></a>
 </p>
@@ -45,7 +45,7 @@ add your own API key for the importer. Jellyfin itself fetches posters and detai
 ## Requirements
 
 - A 64-bit ARM phone (`arm64-v8a`)
-- Android 7.0 (API 24) or newer
+- Android 10 (API 29) or newer
 - Free space for the app and server files (under 1 GB), plus your media
 
 So far it has been tested on a Samsung Galaxy S23.

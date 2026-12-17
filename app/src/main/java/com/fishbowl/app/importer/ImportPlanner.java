@@ -88,6 +88,17 @@ public final class ImportPlanner {
 
     private ImportPlanner() {}
 
+    /** The file named by a Downloads document id such as "raw:/storage/…", or "". */
+    static String rawPath(String documentId) {
+        return documentId != null && documentId.startsWith("raw:/") ? documentId.substring(4) : "";
+    }
+
+    /** The media store row behind a document id such as "video:12" or "msf:12", or -1. */
+    static long mediaId(String documentId) {
+        if (documentId == null || !documentId.matches("(video|document|msf):\\d{1,18}")) return -1;
+        return Long.parseLong(documentId.substring(documentId.indexOf(':') + 1));
+    }
+
     public static Item item(String uri, String name, String path, long size, long modifiedMs) {
         return new Item(uri, name, path, size, modifiedMs, MovieFilenameParser.parse(name));
     }

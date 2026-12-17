@@ -1,5 +1,6 @@
 package com.fishbowl.app.importer;
 
+import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
@@ -10,6 +11,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.StatFs;
+import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.view.View;
 import android.view.Window;
@@ -311,22 +313,65 @@ public final class MovieImportActivity extends AppCompatActivity implements Impo
         if ("content".equalsIgnoreCase(uri.getScheme())) {
             try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
                 if (cursor != null && cursor.moveToFirst()) {
-                    int nameIndex = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME);
-                    int sizeIndex = cursor.getColumnIndex(MediaStore.MediaColumns.SIZE);
-                    if (nameIndex != -1) name = cursor.getString(nameIndex);
-                    if (sizeIndex != -1) size = cursor.getLong(sizeIndex);
+                    name = column(cursor, MediaStore.MediaColumns.DISPLAY_NAME);
+                    size = number(cursor, MediaStore.MediaColumns.SIZE);
+                    // Document providers give milliseconds, the media store seconds
+                    modified = number(cursor, DocumentsContract.Document.COLUMN_LAST_MODIFIED);
+                    if (modified == 0) modified = number(cursor, MediaStore.MediaColumns.DATE_MODIFIED) * 1000;
                 }
             } catch (Throwable ignored) {}
-        } else if (path != null) {
+            path = filePath(uri);
+        }
+        if (path != null && !path.isEmpty()) {
             File file = new File(path);
-            size = file.length();
-            modified = file.lastModified();
+            if (file.isFile()) {
+                size = file.length();
+                modified = file.lastModified();
+            }
         }
         if (name == null) {
             String last = uri.getLastPathSegment();
             name = last == null ? "media.mkv" : last.substring(last.lastIndexOf('/') + 1);
         }
         return ImportPlanner.item(uri.toString(), name, path, size, modified);
+    }
+
+    /** Where a chosen document is on the phone, or "" when it is not a file there. */
+    private String filePath(Uri uri) {
+        try {
+            if (DocumentsContract.isDocumentUri(this, uri)) {
+                String id = DocumentsContract.getDocumentId(uri);
+                if ("com.android.externalstorage.documents".equals(uri.getAuthority())) {
+                    String path = StorageDriveHelper.resolveTreeUriToPath(this, uri);
+                    return path != null && new File(path).isFile() ? path : "";
+                }
+                String raw = ImportPlanner.rawPath(id);
+                if (!raw.isEmpty()) return raw;
+                long mediaId = ImportPlanner.mediaId(id);
+                if (mediaId < 0) return "";
+                return dataColumn(ContentUris.withAppendedId(MediaStore.Files.getContentUri("external"), mediaId));
+            }
+            return dataColumn(uri);
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private String dataColumn(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri, new String[]{MediaStore.MediaColumns.DATA}, null, null, null)) {
+            String path = cursor != null && cursor.moveToFirst() ? column(cursor, MediaStore.MediaColumns.DATA) : null;
+            return path == null ? "" : path;
+        }
+    }
+
+    private static String column(Cursor cursor, String name) {
+        int index = cursor.getColumnIndex(name);
+        return index == -1 ? null : cursor.getString(index);
+    }
+
+    private static long number(Cursor cursor, String name) {
+        int index = cursor.getColumnIndex(name);
+        return index == -1 ? 0 : cursor.getLong(index);
     }
 
     private void clearResults(String sourceName) {
