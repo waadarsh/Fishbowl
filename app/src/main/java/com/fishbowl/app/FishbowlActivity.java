@@ -2045,6 +2045,8 @@ public final class FishbowlActivity extends AppCompatActivity
     public void setVideoChip(boolean on) {
         if (!VideoChip.setSwitchedOn(on)) {
             Toast.makeText(this, "Could not save this setting", Toast.LENGTH_SHORT).show();
+        } else if (JellyfinController.getInstance().getState() == JellyfinController.State.RUNNING) {
+            Toast.makeText(this, "Restart the server to change HEVC output", Toast.LENGTH_LONG).show();
         }
         settingsUi.setVideoChip(VideoChip.isSwitchedOn());
     }

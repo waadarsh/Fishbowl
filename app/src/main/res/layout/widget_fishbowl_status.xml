@@ -65,6 +65,16 @@
         android:textColor="#C6C5D8"
         android:textSize="12sp" />
 
+    <Chronometer
+        android:id="@+id/widget_uptime"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="#C6C5D8"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

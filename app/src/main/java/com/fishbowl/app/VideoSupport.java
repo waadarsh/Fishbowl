@@ -59,6 +59,14 @@ public final class VideoSupport {
 
     private VideoSupport() {}
 
+    /** Whether the chip lists an HEVC encoder; without one, HEVC would be made on the processor. */
+    static boolean encodesHevc(List<Format> formats) {
+        for (Format format : formats) {
+            if ("HEVC".equals(format.name)) return format.encode != null;
+        }
+        return false;
+    }
+
     public static List<Format> read() {
         List<Chip> chips = new ArrayList<>();
         try {

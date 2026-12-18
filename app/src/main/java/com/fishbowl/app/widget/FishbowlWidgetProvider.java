@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Build;
+import android.os.SystemClock;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -73,10 +74,8 @@ public class FishbowlWidgetProvider extends AppWidgetProvider {
                 || jfState == JellyfinController.State.FAILED);
 
         if (isRunning) {
-            long uptime = controller.getServerHealth().uptimeSeconds;
-            String up = uptime > 0 ? " \u00b7 up " + formatShortTime(uptime) : "";
             showState(views, "Running", R.drawable.widget_chip_running, "#99F7C3",
-                    "Server running", getLanAddress() + up);
+                    "Server running", getLanAddress());
         } else if (isStarting) {
             showState(views, "Starting", R.drawable.widget_chip_busy, "#C5E7FF",
                     "Starting server\u2026", controller == null ? "Jellyfin on this phone"
@@ -92,6 +91,13 @@ public class FishbowlWidgetProvider extends AppWidgetProvider {
             showState(views, "Stopped", R.drawable.widget_chip_stopped, "#C6C5D8",
                     "Server stopped", "Jellyfin on this phone");
         }
+
+        // While running, a clock that ticks by itself stands in for the plain subtitle
+        views.setViewVisibility(R.id.widget_subtitle, isRunning ? View.GONE : View.VISIBLE);
+        views.setViewVisibility(R.id.widget_uptime, isRunning ? View.VISIBLE : View.GONE);
+        long uptime = isRunning ? controller.getServerHealth().uptimeSeconds : 0;
+        views.setChronometer(R.id.widget_uptime, SystemClock.elapsedRealtime() - uptime * 1000,
+                getLanAddress() + " \u00b7 up %s", isRunning);
 
         // The first button is Open while the server runs, and Start otherwise
         views.setViewVisibility(R.id.widget_btn_web, isRunning ? View.VISIBLE : View.GONE);
@@ -227,17 +233,6 @@ public class FishbowlWidgetProvider extends AppWidgetProvider {
         } catch (Throwable t) {
             Log.w(TAG, "updateAllWidgets failed: " + t.getMessage());
         }
-    }
-
-    private static String formatShortTime(long sec) {
-        if (sec <= 0) return "<1m";
-        long h = sec / 3600;
-        long m = (sec % 3600) / 60;
-        long s = sec % 60;
-        if (h > 0) {
-            return String.format(Locale.ROOT, "%dh %02dm", h, m);
-        }
-        return String.format(Locale.ROOT, "%dm %02ds", m, s);
     }
 
         private static String getLanAddress() {
