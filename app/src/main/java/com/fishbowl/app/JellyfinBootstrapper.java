@@ -99,13 +99,32 @@ public class JellyfinBootstrapper {
             }
             File prefixDir = TermuxConstants.TERMUX_PREFIX_DIR;
             if (prefixDir.exists()) {
-                deleteRecursively(prefixDir);
+                purgeRuntime(prefixDir);
             }
             File cacheTarGz = new File(context.getCacheDir(), "jellyfin-bootstrap.tar.gz");
             if (cacheTarGz.exists()) {
                 cacheTarGz.delete();
             }
             return initializeInternal(context, callback);
+        }
+    }
+
+    /** Removes the runtime, but not the video chip switch: that file is the person's choice. */
+    static void purgeRuntime(File prefixDir) {
+        deleteAllBut(prefixDir, new File(prefixDir, VideoChip.SWITCH_FILE));
+    }
+
+    private static void deleteAllBut(File fileOrDir, File kept) {
+        if (kept.equals(fileOrDir)) return;
+        // The folders that lead to the kept file stay; everything else in them goes
+        if (kept.getPath().startsWith(fileOrDir.getPath() + File.separator) && kept.isFile()) {
+            fileOrDir.setWritable(true, false);
+            File[] children = fileOrDir.listFiles();
+            if (children != null) {
+                for (File child : children) deleteAllBut(child, kept);
+            }
+        } else {
+            deleteRecursively(fileOrDir);
         }
     }
 
@@ -578,7 +597,7 @@ public class JellyfinBootstrapper {
             // Purge incomplete or uninitialized prefix directory to guarantee clean slate and avoid EACCES collisions
             if (prefixDir.exists()) {
                 Log.i(TAG, "Purging uninitialized/incomplete prefix directory before extraction: " + prefixDir);
-                deleteRecursively(prefixDir);
+                purgeRuntime(prefixDir);
             }
             if (!prefixDir.exists()) {
                 prefixDir.mkdirs();
