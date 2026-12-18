@@ -25,7 +25,7 @@ import java.util.List;
 public final class VideoChip {
     private static final String TAG = "VideoChip";
     private static final String ASSET_DIR = "videochip/";
-    private static final String SWITCH_FILE = "opt/jellyfin/use-video-chip";
+    static final String SWITCH_FILE = "opt/jellyfin/use-video-chip";
 
     /** Asset name and place under opt/jellyfin. The programs themselves are in the APK, see ServerPrograms. */
     static final String[][] FILES = {

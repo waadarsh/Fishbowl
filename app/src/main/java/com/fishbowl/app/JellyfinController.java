@@ -657,6 +657,8 @@ public class JellyfinController {
             stopAndWait();
             waitForPortRelease();
             synchronized (JellyfinController.this) {
+                // Set by the stop above; left set, it would keep the new runtime from starting
+                stopRequested = false;
                 lastError = null;
                 startupStartTimeMs = System.currentTimeMillis();
                 setStateLocked(State.INITIALIZING);
