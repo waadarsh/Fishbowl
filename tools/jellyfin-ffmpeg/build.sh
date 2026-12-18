@@ -25,7 +25,7 @@ python3 "$REPO_DIR/tools/jellyfin-ffmpeg/sysroot.py" "$SYSROOT"
 
 echo "== libraries from the bootstrap archive"
 mkdir -p "$WORK/bundle"
-cat "$REPO_DIR"/app/src/main/assets/jellyfin-bootstrap.tar.gz.part_* | tar -xzf - -C "$WORK/bundle" ./lib
+cat "$REPO_DIR"/app/src/main/assets/jellyfin-bootstrap.tar.*.xz | tar -xJf - -C "$WORK/bundle" ./lib
 cp -a "$WORK/bundle/lib/." "$SYSROOT/lib/"
 
 echo "== source"

@@ -10,12 +10,12 @@ import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
-import java.util.zip.GZIPInputStream;
 
 import android.os.PowerManager;
 import android.os.StatFs;
@@ -27,13 +27,8 @@ public class JellyfinBootstrapper {
     private static final String TAG = "JellyfinBootstrapper";
     private static final String INITIALIZED_MARKER_FILE = ".jellyfin_initialized_v12.3.0";
     private static final String LEGACY_V123_MARKER_FILE = ".jellyfin_initialized_v12.3.0";
-    private static final String[] ASSET_PARTS = {
-            "jellyfin-bootstrap.tar.gz.part_aa",
-            "jellyfin-bootstrap.tar.gz.part_ab",
-            "jellyfin-bootstrap.tar.gz.part_ac",
-            "jellyfin-bootstrap.tar.gz.part_ad",
-            "jellyfin-bootstrap.tar.gz.part_ae"
-    };
+    /** The runtime, as the pieces tools/pack-bootstrap.py makes. */
+    private static final String ASSET_PREFIX = "jellyfin-bootstrap.tar.";
     private static final long MIN_REQUIRED_BYTES = 1000L * 1024L * 1024L; // ~1.0 GB minimum required free space
     private static volatile String lastError = null;
 
@@ -533,8 +528,9 @@ public class JellyfinBootstrapper {
             }
         }
 
-        File cacheTarGz = new File(context.getCacheDir(), "jellyfin-bootstrap.tar.gz");
         try {
+            // Left behind by a version that put the bundle together here first
+            new File(context.getCacheDir(), "jellyfin-bootstrap.tar.gz").delete();
             File filesDir = TermuxConstants.TERMUX_FILES_DIR;
             try {
                 if (!filesDir.exists()) {
@@ -558,7 +554,7 @@ public class JellyfinBootstrapper {
             }
 
             if (callback != null) {
-                callback.onProgress("Recombining runtime packages...", 10);
+                callback.onProgress("Preparing the runtime...", 5);
             }
             Log.i(TAG, "Initializing Jellyfin self-contained environment...");
             File marker = new File(TermuxConstants.TERMUX_FILES_DIR, INITIALIZED_MARKER_FILE);
@@ -592,50 +588,28 @@ public class JellyfinBootstrapper {
                 prefixDir.setExecutable(true, false);
             } catch (Exception ignored) {}
 
-            Log.i(TAG, "Recombining split bootstrap assets into cache...");
-            List<String> partFiles = new ArrayList<>();
-            try {
-                String[] allAssets = context.getAssets().list("");
-                if (allAssets != null) {
-                    for (String asset : allAssets) {
-                        if (asset.startsWith("jellyfin-bootstrap.tar.gz.part_")) {
-                            partFiles.add(asset);
-                        }
-                    }
-                    Collections.sort(partFiles);
-                }
-            } catch (Exception ignored) {}
-            if (partFiles.isEmpty()) {
-                Collections.addAll(partFiles, ASSET_PARTS);
-            }
-            Log.i(TAG, "Found bootstrap asset parts: " + partFiles);
-
-            int totalParts = partFiles.size();
-            int partIndex = 0;
-            try (OutputStream out = new BufferedOutputStream(new FileOutputStream(cacheTarGz))) {
-                byte[] buffer = new byte[65536];
-                for (String part : partFiles) {
-                    partIndex++;
-                    if (callback != null) {
-                        int pct = 10 + (int) ((partIndex / (float) totalParts) * 25);
-                        callback.onProgress("Recombining part " + partIndex + " of " + totalParts + "...", pct);
-                    }
-                    try (InputStream in = context.getAssets().open(part)) {
-                        int read;
-                        while ((read = in.read(buffer)) != -1) {
-                            out.write(buffer, 0, read);
-                        }
+            List<ParallelXzInputStream.Piece> pieces = new ArrayList<>();
+            String[] assets = context.getAssets().list("");
+            if (assets != null) {
+                Arrays.sort(assets);
+                for (String asset : assets) {
+                    if (asset.startsWith(ASSET_PREFIX) && asset.endsWith(".xz")) {
+                        pieces.add(() -> context.getAssets().open(asset));
                     }
                 }
             }
+            if (pieces.isEmpty()) {
+                throw new IOException("The app holds no Jellyfin runtime");
+            }
+            int threads = ParallelXzInputStream.threads(
+                    Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory());
 
             if (callback != null) {
-                callback.onProgress("Extracting Jellyfin runtime & FFmpeg...", 40);
+                callback.onProgress("Extracting Jellyfin runtime & FFmpeg...", 10);
             }
-            Log.i(TAG, "Unpacking combined bootstrap archive via Java TarArchiveInputStream...");
-            try (InputStream fileIn = new BufferedInputStream(new java.io.FileInputStream(cacheTarGz));
-                 GZIPInputStream gzIn = new GZIPInputStream(fileIn);
-                 TarArchiveInputStream tarIn = new TarArchiveInputStream(gzIn)) {
+            Log.i(TAG, "Unpacking " + pieces.size() + " pieces on " + threads + " threads");
+            try (InputStream pieceStream = new ParallelXzInputStream(pieces, threads);
+                 TarArchiveInputStream tarIn = new TarArchiveInputStream(pieceStream)) {
 
                 TarArchiveEntry entry;
                 byte[] buffer = new byte[65536];
@@ -696,14 +670,12 @@ public class JellyfinBootstrapper {
                     }
                     extractedCount++;
                     if (callback != null && extractedCount % 100 == 0) {
-                        int pct = Math.min(88, 40 + (extractedCount / 50));
+                        int pct = Math.min(88, 10 + (extractedCount / 72));
                         callback.onProgress("Extracting runtime files (" + extractedCount + ")...", pct);
                     }
                 }
-                Log.i(TAG, "Extracted " + extractedCount + " entries from tar.gz!");
+                Log.i(TAG, "Extracted " + extractedCount + " entries");
             }
-
-            cacheTarGz.delete();
 
             if (callback != null) {
                 callback.onProgress("Configuring permissions & binaries...", 90);
@@ -762,9 +734,6 @@ public class JellyfinBootstrapper {
             setLastError(fullErr);
             if (callback != null) {
                 callback.onProgress(fullErr, 0);
-            }
-            if (cacheTarGz.exists()) {
-                cacheTarGz.delete();
             }
             return false;
         } finally {
