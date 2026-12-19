@@ -17,6 +17,8 @@ internal object Dimens {
     val statusGlyph = 28.dp
     val primaryButton = 72.dp
     val button = 56.dp
+    val vitalRing = 40.dp
+    val vitalGlyph = 20.dp
     val contentMax = 640.dp
 
     /** How far from the end the log may be and still follow new lines. */

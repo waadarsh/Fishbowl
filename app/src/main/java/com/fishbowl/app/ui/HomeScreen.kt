@@ -121,6 +121,7 @@ private fun HomeScreen(ui: HomeUi, actions: HomeActions, modifier: Modifier = Mo
                 ui.startup?.let { StartupCard(it) }
                 ui.error?.let { ErrorCard(it, actions) }
                 ServerButtons(ui, actions)
+                VitalsSection(ui.vitals)
                 ConnectCard(ui, actions)
                 Tools(actions)
             }
