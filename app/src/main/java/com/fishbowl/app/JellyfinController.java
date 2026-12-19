@@ -891,6 +891,7 @@ public class JellyfinController {
             if (!configDir.exists()) configDir.mkdirs();
             if (!cacheDir.exists()) cacheDir.mkdirs();
             if (!logDir.exists()) logDir.mkdirs();
+            BrandingCss.apply(configDir, WebTheme.css(ctx != null ? ctx : appContext));
 
             synchronized (this) {
                 appendLogLocked("dotnet: " + dotnetBin.getAbsolutePath());
