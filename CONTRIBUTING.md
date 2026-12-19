@@ -66,8 +66,11 @@ To contribute code to Pocketfin:
 git clone https://github.com/waadarsh/Pocketfin.git
 cd Pocketfin
 
-# Download Termux bootstrap packages
-./gradlew downloadBootstraps
+# The runtime (Jellyfin, .NET, FFmpeg) is not in git: every build downloads it from the release named in
+# runtime/runtime.lock and checks each piece's SHA-256. To use pieces you made yourself with
+# tools/pack-bootstrap.py, point the build at their folder:
+#   ./gradlew assembleRelease -PruntimeSource=/path/to/pieces/
+./gradlew fetchRuntime
 
 # Compile Java and native C/C++ components
 ./gradlew :app:compileDebugJavaWithJavac

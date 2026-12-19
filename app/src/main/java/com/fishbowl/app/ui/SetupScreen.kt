@@ -46,7 +46,7 @@ object SetupViews {
 
 private val STEPS = listOf(
     "Recombining split package archives",
-    "Extracting Pocketfin and Jellyfin 12.3.0 (ARM64)",
+    "Extracting Pocketfin and Jellyfin 12.4.0 (ARM64)",
     "Unpacking Microsoft .NET 10 and FFmpeg 7.1.4",
     "Setting permissions and system libraries",
     "Checking server files are ready",

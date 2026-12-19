@@ -16,11 +16,11 @@ In accordance with Section 6 of the GNU General Public License v3.0 (*Conveying 
 
 | Bundled Binary Component | Version / Build | Upstream Source Repository | Upstream License |
 | :--- | :--- | :--- | :--- |
-| **Jellyfin Media Server Core** | `12.3.0` (ARM64) | [jellyfin/jellyfin](https://github.com/jellyfin/jellyfin) | GNU GPLv3 |
-| **Microsoft .NET Runtime Engine** | `10.0.12` and `9.0.19` (ARM64 Bionic) | [dotnet/runtime](https://github.com/dotnet/runtime) | MIT License |
+| **Jellyfin Media Server Core** | `12.4.0` (ARM64) | [jellyfin/jellyfin](https://github.com/jellyfin/jellyfin) | GNU GPLv3 |
+| **Microsoft .NET Runtime Engine** | `10.0.12` (ARM64 Bionic) | [dotnet/runtime](https://github.com/dotnet/runtime) | MIT License |
 | **Mono.Unix Native Library** | `7.1.0.256` (`libMono.Unix.so`, ARM64 Android, relinked for 16 KB pages with NDK r29 from `libMono.Unix.a` in NuGet `Openur.Mono.Unix`, SHA-256 `98aa20cc117abb3a01e039bad0efe9153b58b7837d200da2638fd3e0c104795b`) | [mono/mono.posix](https://github.com/mono/mono.posix) | MIT License |
 | **libwebp** | `1.6.0` (ARM64 Android, 16 KB aligned, from Termux package `1.6.0.0.0.1+really1.6.0`) | [webmproject/libwebp](https://github.com/webmproject/libwebp) | BSD 3-Clause |
-| **Jellyfin FFmpeg Engine** | `7.1.4-Jellyfin` (ARM64) | [jellyfin/jellyfin-ffmpeg](https://github.com/jellyfin/jellyfin-ffmpeg) | GNU GPLv3 / LGPLv3 |
+| **Jellyfin FFmpeg Engine** | `8.1.3-Jellyfin` (ARM64) | [jellyfin/jellyfin-ffmpeg](https://github.com/jellyfin/jellyfin-ffmpeg) | GNU GPLv3 / LGPLv3 |
 | **SQLite3 Database Engine** | `3.53.4` (`libsqlite3.so`, `libe_sqlite3.so`) | [sqlite/sqlite](https://sqlite.org) | Public Domain |
 | **Fontconfig Engine** | `2.15.0` (`libfontconfig.so`) | [fontconfig/fontconfig](https://gitlab.freedesktop.org/fontconfig/fontconfig) | MIT / Permissive |
 | **FreeType Font Engine** | `2.13.2` (`libfreetype.so`) | [freetype/freetype](https://freetype.org) | FreeType License (FTL) |

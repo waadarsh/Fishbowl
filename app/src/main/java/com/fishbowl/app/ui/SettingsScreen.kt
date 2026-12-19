@@ -650,7 +650,7 @@ private fun AboutSection(ui: SettingsUi, actions: SettingsActions, modifier: Mod
         }
 
         Heading("Components")
-        SpecRow("Jellyfin server", "v12.3.0 (.NET 10 ARM64)")
+        SpecRow("Jellyfin server", "v12.4.0 (.NET 10 ARM64)")
         SpecRow(".NET runtime", "v10.0.12 Linux Bionic")
         SpecRow("Transcoder", "FFmpeg 7.1.4-Jellyfin ARM64")
         SpecRow("Processor", "ARM64 (aarch64)")

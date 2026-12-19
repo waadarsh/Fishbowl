@@ -831,7 +831,7 @@ public final class UpdateManager {
 
     public java.util.List<ServiceVersionInfo> getUniversalServiceVersionMatrix() {
         java.util.List<ServiceVersionInfo> list = new java.util.ArrayList<>();
-        list.add(new ServiceVersionInfo("jellyfin", "Jellyfin Server", "12.3.0", "12.3.0", false,
+        list.add(new ServiceVersionInfo("jellyfin", "Jellyfin Server", "12.4.0", "12.4.0", false,
                 "Bundled Jellyfin server (.NET 10 ARM64, FFmpeg 7.x)."));
         return list;
     }
@@ -868,7 +868,7 @@ public final class UpdateManager {
     }
 
     public JellyfinCompatibilityReport checkJellyfinCompatibility(Context context) {
-        String targetVer = "12.3.0";
+        String targetVer = "12.4.0";
         String arch = System.getProperty("os.arch", "unknown");
         boolean isArm64 = false;
         for (String abi : android.os.Build.SUPPORTED_ABIS) {

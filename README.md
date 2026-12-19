@@ -13,7 +13,7 @@
   <a href="https://github.com/waadarsh/Pocketfin/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/waadarsh/Pocketfin/build.yml?branch=develop&style=flat-square&label=build" alt="Build status" /></a>
   <img src="https://img.shields.io/badge/version-1.1.0-00A4DC?style=flat-square" alt="Version 1.1.0" />
   <img src="https://img.shields.io/badge/Android-10%2B%20ARM64-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10 or newer, ARM64" />
-  <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin-12.3.0-9B59B6?style=flat-square&logo=jellyfin&logoColor=white" alt="Jellyfin 12.3.0" /></a>
+  <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin-12.4.0-9B59B6?style=flat-square&logo=jellyfin&logoColor=white" alt="Jellyfin 12.4.0" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL%20v3.0-F1C40F?style=flat-square" alt="GPL v3.0" /></a>
 </p>
 
@@ -21,7 +21,7 @@
 
 ## What it does
 
-Pocketfin runs Jellyfin Server 12.3.0 directly on an ARM64 Android phone, using .NET 10 and FFmpeg 7.1.4.
+Pocketfin runs Jellyfin Server 12.4.0 directly on an ARM64 Android phone, using .NET 10 and FFmpeg 8.1.3.
 Other devices on your network connect to it like any Jellyfin server.
 
 It runs Jellyfin only. Unlike the project it started from, it has no Radarr, Sonarr, Lidarr, Prowlarr,

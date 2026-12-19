@@ -905,7 +905,7 @@ public final class FishbowlActivity extends AppCompatActivity
     // -- Tab 0: Home (Dashboard & Server Controls) ------------------------------
 
     private View buildHomeTab() {
-        homeUi.setVersion("v" + com.termux.BuildConfig.VERSION_NAME + " • Jellyfin 12.3.0");
+        homeUi.setVersion("v" + com.termux.BuildConfig.VERSION_NAME + " • Jellyfin 12.4.0");
         renderClientStreamingEndpoints(cachedRawLanIp, cachedRawTailscaleIp);
         return HomeViews.home(this, homeUi, this);
     }
@@ -2996,7 +2996,7 @@ public final class FishbowlActivity extends AppCompatActivity
         StringBuilder diag = new StringBuilder();
         diag.append("Pocketfin Jellyfin Diagnostic Report\n");
         diag.append("App Version: ").append(com.termux.BuildConfig.VERSION_NAME).append(" (Build ").append(com.termux.BuildConfig.VERSION_CODE).append(")\n");
-        diag.append("Jellyfin Core: 12.3.0 ARM64\n");
+        diag.append("Jellyfin Core: 12.4.0 ARM64\n");
         diag.append("Device: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
         diag.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
         if (controller != null) {
@@ -3241,7 +3241,7 @@ public final class FishbowlActivity extends AppCompatActivity
             settingsUi.setRuntimeTone(RuntimeTone.BUSY);
         } else if (initialized) {
             sb.append("STATUS: INSTALLED & VERIFIED\n");
-            sb.append("- Pocketfin & Jellyfin Core 12.3.0\n");
+            sb.append("- Pocketfin & Jellyfin Core 12.4.0\n");
             sb.append("- Microsoft .NET 10.0.12 Runtime Engine\n");
             sb.append("- FFmpeg 7.1.4-Jellyfin Transcoder\n");
             sb.append("- OpenSSL & SQLite3 System Libraries\n");

@@ -1,0 +1,166 @@
+{
+  "tag": "runtime-12.4.0-1",
+  "url": "https://github.com/waadarsh/Pocketfin/releases/download/runtime-12.4.0-1/",
+  "pieces": [
+    {
+      "name": "jellyfin-bootstrap.tar.000.xz",
+      "size": 2188140,
+      "sha256": "2f868f27de0559819f8d6a2fd20d35c35792920d4eba7b5e6d965db147286940"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.001.xz",
+      "size": 3010816,
+      "sha256": "ddcb6fd4fe70b04410649b097a013bdaf351e40c1bfb2a6b579c59ca2351fb3a"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.002.xz",
+      "size": 2108276,
+      "sha256": "c1acfe711688cf99c09b2fb19a365fcbdc25e1a797d3965afae21c57aee20920"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.003.xz",
+      "size": 2307100,
+      "sha256": "6393802e0caefd45e1a5fc4eb0a8d71f7219d1f3885e33bd9e54f5f22d6e5b29"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.004.xz",
+      "size": 2344716,
+      "sha256": "87533a9ccdcc889cfb79fb24a4b2f15437d47c549d5ab8074d32bb8982d26e29"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.005.xz",
+      "size": 2247392,
+      "sha256": "7a4b3f112dcbbde38f11fd5a591769e8f43d053694adc5b7e9fcbe7b966f7cb4"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.006.xz",
+      "size": 2029420,
+      "sha256": "882bf9827e5f9088f1f90bbd9fe6ed75ea6133f80743efff3ef2436ec4dc9d58"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.007.xz",
+      "size": 3147552,
+      "sha256": "545ffab88c1bc9eab9eb7ebbe2fa30dc923277641e1921fac742e1bb7ae05cc1"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.008.xz",
+      "size": 1824068,
+      "sha256": "f3d557e1a78abfa7845f7096b560d7c521662492b7daa8a9b17a6c1403cd45a2"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.009.xz",
+      "size": 1727512,
+      "sha256": "68734f853dfdaaf853256f76817f1ab3ee01afa89f79b99d0e2a27ee94729113"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.010.xz",
+      "size": 1897040,
+      "sha256": "3ad739420d50932a656553a5f41fb16a253c7c187ad032f385edb1cdbe0d468f"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.011.xz",
+      "size": 1554616,
+      "sha256": "ceac22d78027c326f20c1951906de7172987b98c00c6db84a90ddc5db6a61d7f"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.012.xz",
+      "size": 2140140,
+      "sha256": "513ac75db92f2283ce54d1c59d429fd5a93126b8d3adddff3db564baa952078e"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.013.xz",
+      "size": 2978308,
+      "sha256": "671c130b720b1aeb4f29e2f69f490801d9268cf7290bdd1c3aa66eaf25929e96"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.014.xz",
+      "size": 3439100,
+      "sha256": "185d0892cafa969c25cca8cecfdde39d831917a096bd8f10656f761c4fa6a1ed"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.015.xz",
+      "size": 1523044,
+      "sha256": "0fb0606b9819727f4c0ca147cd15c0fb18572164dc7b200cebce9272ce7afef3"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.016.xz",
+      "size": 1989716,
+      "sha256": "0e0f4c920411e54f0f5d7ae5e6baf065e5aded5f4c540ce7f1fa72d5991c189d"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.017.xz",
+      "size": 2112492,
+      "sha256": "1d11afc3135029c7f9c81f885b4af88246f59b7f5ac03886acaea49c3b1ebc4e"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.018.xz",
+      "size": 3299168,
+      "sha256": "a6d567050c46bb3a004388b34f00adbbebd90365b3a6fd5e81511e840b89a41a"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.019.xz",
+      "size": 2560540,
+      "sha256": "061e03346f80471279f4c187e2003eb71e4a9477eb51a03b0e0353e815b1166f"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.020.xz",
+      "size": 1836412,
+      "sha256": "d2babd8c1cd079752747aa0f869c1cb3c9c725cbdd4f4b01cac90bb6603b08fc"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.021.xz",
+      "size": 1442444,
+      "sha256": "a7277ed21854c766ace0551a7f564d09a9d848dafa7214a4da1ce24c9f6b9e63"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.022.xz",
+      "size": 1830172,
+      "sha256": "a00590579ee0bbd3633f4a5577b772ae278eed4c7108677ec891f6a1d6beb337"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.023.xz",
+      "size": 2505328,
+      "sha256": "f8ab2ed8f8ff86ca100b5b5c26d81621c20057e2a42b0a13913ddedb1cd37823"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.024.xz",
+      "size": 2991316,
+      "sha256": "137d8c26456ade259d249c0896af22693dfaec1d214df639b8ae1837936e1e4c"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.025.xz",
+      "size": 2771352,
+      "sha256": "687ec44891423eafa7526440bfc59850a5f90b0283fd32ea152197b98d18a09d"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.026.xz",
+      "size": 2689996,
+      "sha256": "3729e40f26542838de00ebd025567e6510485e99624d13dd6ead140c5a2033af"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.027.xz",
+      "size": 1813080,
+      "sha256": "d3d61264434509a8a36b56b6b750b045eeb6d8b22c245d4a71017b647a33caa0"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.028.xz",
+      "size": 2727440,
+      "sha256": "946a6b986f0d5b0fd7893bb553c15bfa88f9294817b5d1b78c8e483848c89287"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.029.xz",
+      "size": 2968096,
+      "sha256": "e780b5b5aa1b534f4912a1a98d8edf487ab9c7ed3c1d3361e433baf2be20b1b5"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.030.xz",
+      "size": 2512288,
+      "sha256": "516231a21a34e5386123f5debc253e139613565ccff1f12770cf77d47f48ab4d"
+    },
+    {
+      "name": "jellyfin-bootstrap.tar.031.xz",
+      "size": 1228516,
+      "sha256": "1646b9a166a4029cfb7325f7fddd75087d8523a024bd12a39d96ccfddd61038c"
+    }
+  ]
+}
