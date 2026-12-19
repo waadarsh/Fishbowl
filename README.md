@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/waadarsh/Pocketfin/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/waadarsh/Pocketfin/build.yml?branch=develop&style=flat-square&label=build" alt="Build status" /></a>
+  <a href="https://github.com/waadarsh/Pocketfin/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/waadarsh/Pocketfin/build.yml?branch=main&style=flat-square&label=build" alt="Build status" /></a>
   <img src="https://img.shields.io/badge/version-1.2.0-00A4DC?style=flat-square" alt="Version 1.2.0" />
   <img src="https://img.shields.io/badge/Android-10%2B%20ARM64-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 10 or newer, ARM64" />
   <a href="https://jellyfin.org"><img src="https://img.shields.io/badge/Jellyfin-12.4.0-9B59B6?style=flat-square&logo=jellyfin&logoColor=white" alt="Jellyfin 12.4.0" /></a>
@@ -30,12 +30,14 @@ Jackett, Bazarr, Seerr or Transmission.
 ## Features
 
 - **Jellyfin on the phone:** start, stop and restart the server, and open its web page inside the app.
-- **Transcoding:** in software by default, with an optional switch to use the phone's video chip.
+- **Transcoding:** in software by default, with an optional switch to use the phone's video chip for decoding (H.264, HEVC, VP9, AV1) and encoding (H.264, and HEVC for players that ask for it). Subtitles can be burned in, using the phone's fonts.
 - **Memory profile:** limits Jellyfin's memory on phones with less than 4 GB, automatically or by choice.
 - **Media storage:** choose library folders on internal or external drives.
 - **Movie importer:** sort downloaded films and episodes into Jellyfin's folder layout.
 - **Backup and restore:** save settings, accounts and server configuration to one file.
 - **Looking after it:** activity log, diagnostics, crash-loop protection and account password reset.
+- **Remote access:** shows whether Tailscale is installed, opens it, and shows the server's Tailscale address for watching away from home. Pocketfin does not run a tunnel itself.
+- **Pocketfin look:** one switch themes the Jellyfin pages in the app with Material 3 Expressive, and, after a server restart, also themes other Jellyfin apps that use your server (through the server's Custom CSS, your own CSS is kept).
 - **Shortcuts:** home screen widget, Quick Settings tile and optional automatic start.
 - **Interface:** Jetpack Compose with Material 3 Expressive.
 
@@ -52,11 +54,15 @@ So far it has been tested on a Samsung Galaxy S23.
 
 ## Install
 
-There are no published releases yet, so you build the APK yourself (see below) and install it:
+Download the latest APK from the [Releases page](https://github.com/waadarsh/Pocketfin/releases/latest)
+(`Pocketfin-<version>-release-arm64-v8a.apk`) and install it. Check it against the `.sha256` file next to it.
+The app can then look for updates itself, under Settings. To install from a computer instead:
 
 ```bash
-adb install -r app/build/outputs/apk/debug/Pocketfin-*-debug-arm64-v8a.apk
+adb install -r Pocketfin-v1.2.0-release-arm64-v8a.apk
 ```
+
+You can also build the APK yourself (see below).
 
 Then:
 
@@ -81,7 +87,9 @@ You need:
 - Android SDK platform 37.1
 - Android NDK 29.0.14206865
 
-Gradle 9.6.0 comes with the wrapper.
+Gradle 9.6.0 comes with the wrapper. The build downloads the server runtime (about 74 MB, checked by
+SHA-256 against `runtime/runtime.lock`) the first time, so it needs a network connection. To use
+local copies of the pieces instead, pass `-PruntimeSource=<folder or URL ending in />`.
 
 ```bash
 git clone https://github.com/waadarsh/Pocketfin.git
@@ -102,7 +110,7 @@ compiles:
 
 ## Project status
 
-Stable since 1.0.0, and a personal project. Expect changes and rough edges. Plans are in
+Stable since 1.0.0 (1.2.0 is the latest release), and a personal project. Expect changes and rough edges. Plans are in
 [docs/FEATURE_PLAN.md](docs/FEATURE_PLAN.md). See [CONTRIBUTING.md](CONTRIBUTING.md) to help, and
 [SECURITY.md](SECURITY.md) to report a security problem.
 
