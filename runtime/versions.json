@@ -1,0 +1,13 @@
+{
+  "jellyfin": {
+    "version": "12.4",
+    "sha256": "6a7c08811cabe6cd3f3ea5fc953f4b082f22ad40b7525f6cf44a786a4c7346ef"
+  },
+  "jellyfin-web": {
+    "version": "12.4",
+    "sha256": "1551acc789457de32e84a594215fa166bade9541d2b75d84a406ea73f081ab7b"
+  },
+  "dotnet-sdk": "10.0.x",
+  "node": "24",
+  "runtime-id": "linux-bionic-arm64"
+}

@@ -1,0 +1,118 @@
+name: Runtime build (Jellyfin server and web)
+
+# Builds the Jellyfin server and web client the way Termux's jellyfin-server recipe does,
+# plus the patches in patches/jellyfin. The versions and checksums are in runtime/versions.json.
+# The result is uploaded as workflow artifacts; nothing is published from here.
+on:
+  push:
+    branches: [ci/runtime-build]
+    paths:
+      - .github/workflows/runtime-build.yml
+      - runtime/**
+      - patches/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Fetch the source and check its checksum
+        run: |
+          set -euo pipefail
+          version=$(jq -r '.jellyfin.version' runtime/versions.json)
+          sha=$(jq -r '.jellyfin.sha256' runtime/versions.json)
+          curl -fsSL -o jellyfin.tar.gz "https://github.com/jellyfin/jellyfin/archive/refs/tags/v${version}.tar.gz"
+          echo "${sha}  jellyfin.tar.gz" | sha256sum -c -
+          mkdir src
+          tar -xzf jellyfin.tar.gz --strip-components=1 -C src
+      - name: Apply the patches
+        run: |
+          set -euo pipefail
+          cd src
+          for patch in ../patches/jellyfin/*.patch; do
+            echo "applying ${patch}"
+            git apply --check -p1 "${patch}"
+            git apply -p1 "${patch}"
+          done
+      - name: Publish for Android (bionic, arm64)
+        run: |
+          set -euo pipefail
+          rid=$(jq -r '."runtime-id"' runtime/versions.json)
+          dotnet publish src/Jellyfin.Server --configuration Release --runtime "${rid}" \
+            --output out --no-self-contained -p:DebugType=None
+          dotnet build-server shutdown
+      - name: Tidy the output
+        run: |
+          set -euo pipefail
+          # The app ships bionic builds of these
+          rm -f out/libe_sqlite3.so* out/libSkiaSharp.so* out/libHarfBuzzSharp.so*
+          # Documentation generated during the build
+          find out -name '*.xml' -type f -delete
+      - name: Check that the patch is in the build
+        run: |
+          set -euo pipefail
+          grep -q 'TmdbApiHost' out/MediaBrowser.Providers.dll
+          ls out | grep -E '^(jellyfin|Jellyfin\.Server)\.dll$'
+          jq -r '.runtimeOptions | .tfm, .rollForward, (.frameworks[] | .name + " " + .version)' out/jellyfin.runtimeconfig.json
+      - name: List what was built
+        run: |
+          (cd out && find . -type f -print0 | sort -z | xargs -0 sha256sum) > jellyfin-server-files.sha256
+          echo "$(wc -l < jellyfin-server-files.sha256) files, $(du -sm out | cut -f1) MB"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jellyfin-server
+          path: |
+            out
+            jellyfin-server-files.sha256
+          if-no-files-found: error
+          retention-days: 14
+
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Fetch the source and check its checksum
+        run: |
+          set -euo pipefail
+          version=$(jq -r '."jellyfin-web".version' runtime/versions.json)
+          sha=$(jq -r '."jellyfin-web".sha256' runtime/versions.json)
+          curl -fsSL -o web.zip "https://github.com/jellyfin/jellyfin-web/archive/refs/tags/v${version}.zip"
+          echo "${sha}  web.zip" | sha256sum -c -
+          unzip -q web.zip
+          mv "jellyfin-web-${version}" web-src
+      - name: Build the web client
+        run: |
+          set -euo pipefail
+          version=$(jq -r '."jellyfin-web".version' runtime/versions.json)
+          cd web-src
+          npm ci
+          # The build asks git for a version; a source archive has no git history
+          sed -i "s/execSync('git describe --always --dirty')/execSync('echo v${version}')/g" webpack.common.js
+          npm run build:production
+      - name: List what was built
+        run: |
+          (cd web-src/dist && find . -type f -print0 | sort -z | xargs -0 sha256sum) > jellyfin-web-files.sha256
+          echo "$(wc -l < jellyfin-web-files.sha256) files, $(du -sm web-src/dist | cut -f1) MB"
+          ls web-src/dist | head -5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jellyfin-web
+          path: |
+            web-src/dist
+            jellyfin-web-files.sha256
+          if-no-files-found: error
+          retention-days: 14
