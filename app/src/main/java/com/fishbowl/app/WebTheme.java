@@ -11,7 +11,7 @@ import java.nio.charset.Charset;
 
 /**
  * Pocketfin's look for the Jellyfin pages in its own web view. It is added to the page on the phone,
- * so the server's branding settings stay as they are and other devices are not affected.
+ * and, from the server's start, in the server's Custom CSS (see BrandingCss) for other Jellyfin apps.
  */
 public final class WebTheme {
 
@@ -66,15 +66,21 @@ public final class WebTheme {
     }
 
     static String script(Context context) {
-        if (!isOn(context)) return script(false, "");
+        String css = css(context);
+        return css == null ? script(false, "") : script(true, css);
+    }
+
+    /** The theme's style sheet, or null when the theme is off or cannot be read. */
+    static String css(Context context) {
+        if (!isOn(context)) return null;
         try (InputStream in = context.getAssets().open(ASSET)) {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             byte[] buffer = new byte[4096];
             for (int n; (n = in.read(buffer)) != -1; ) bytes.write(buffer, 0, n);
-            return script(true, new String(bytes.toByteArray(), Charset.forName("UTF-8")));
+            return new String(bytes.toByteArray(), Charset.forName("UTF-8"));
         } catch (IOException e) {
             Log.w(TAG, "Could not read the web theme: " + e.getMessage());
-            return script(false, "");
+            return null;
         }
     }
 }

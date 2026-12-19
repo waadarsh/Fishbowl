@@ -348,7 +348,11 @@ public final class TranscodingDiagnostics {
     static Run runLimited(List<String> command, String libraryPath, long limitMs)
             throws IOException, InterruptedException {
         ProcessBuilder pb = new ProcessBuilder(command);
-        if (libraryPath != null) pb.environment().put("LD_LIBRARY_PATH", libraryPath);
+        if (libraryPath != null) {
+            pb.environment().put("LD_LIBRARY_PATH", libraryPath);
+            // Same fontconfig settings as the server, so the subtitle check does not print the Termux warning
+            FontConfig.apply(TermuxConstants.TERMUX_PREFIX_DIR, pb.environment());
+        }
         pb.redirectErrorStream(true);
         long startMs = System.currentTimeMillis();
         Process process = pb.start();

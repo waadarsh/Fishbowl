@@ -891,6 +891,7 @@ public class JellyfinController {
             if (!configDir.exists()) configDir.mkdirs();
             if (!cacheDir.exists()) cacheDir.mkdirs();
             if (!logDir.exists()) logDir.mkdirs();
+            BrandingCss.apply(configDir, WebTheme.css(ctx != null ? ctx : appContext));
 
             synchronized (this) {
                 appendLogLocked("dotnet: " + dotnetBin.getAbsolutePath());
@@ -962,6 +963,7 @@ public class JellyfinController {
             env.put("DOTNET_TieredPGO", "0");
 
             JellyfinBootstrapper.addPathFix(ctx, env);
+            FontConfig.apply(prefixDir, env);
             Context memoryContext = ctx != null ? ctx : appContext;
             try {
                 VideoChip.applyHevcOutput(JellyfinEncodingConfig.getEncodingXmlFile(),

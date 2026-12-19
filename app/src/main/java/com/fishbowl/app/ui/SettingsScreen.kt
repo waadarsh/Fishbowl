@@ -232,7 +232,7 @@ private fun General(ui: SettingsUi, actions: SettingsActions, modifier: Modifier
         SettingRow("Start on app launch", "Start the Jellyfin server when you open Pocketfin") {
             Switch(checked = ui.autoStart, onCheckedChange = actions::setAutoStart)
         }
-        SettingRow("Pocketfin look for Jellyfin", "Themes the Jellyfin pages inside this app. Your server is not changed.") {
+        SettingRow("Pocketfin look for Jellyfin", "Themes the Jellyfin pages in this app and in other Jellyfin apps that use your server. Takes effect after a server restart.") {
             Switch(checked = ui.webTheme, onCheckedChange = actions::setWebTheme)
         }
         SettingRow("Quick Settings tile", "Start, stop and check the server from the notification shade") {
