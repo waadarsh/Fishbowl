@@ -37,12 +37,14 @@ jobs:
       - name: Apply the patches
         run: |
           set -euo pipefail
-          cd src
-          for patch in ../patches/jellyfin/*.patch; do
+          # patch(1), not git apply: git apply inside a folder of another checkout skips every
+          # path that is not relative to that checkout's root, without an error
+          for patch in patches/jellyfin/*.patch; do
             echo "applying ${patch}"
-            git apply --check -p1 "${patch}"
-            git apply -p1 "${patch}"
+            patch -p1 --dry-run --fuzz=0 -d src < "${patch}"
+            patch -p1 --fuzz=0 --no-backup-if-mismatch -d src < "${patch}"
           done
+          grep -q 'TmdbApiHost' src/MediaBrowser.Providers/Plugins/Tmdb/TmdbClientManager.cs
       # The runner's newest SDK has newer code analyzers than Jellyfin 12.4 was written for, and its
       # editorconfig makes their style findings errors; they do not change the compiled code.
       - name: Publish for Android (bionic, arm64)
