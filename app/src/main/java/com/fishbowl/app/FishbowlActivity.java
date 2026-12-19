@@ -2,6 +2,7 @@ package com.fishbowl.app;
 
 import android.content.ActivityNotFoundException;
 import com.fishbowl.app.ui.SetupUi;
+import com.fishbowl.app.ui.VitalCard;
 import com.fishbowl.app.ui.SetupActions;
 import com.fishbowl.app.ui.SetupViews;
 import com.fishbowl.app.ui.StepState;
@@ -155,6 +156,44 @@ public final class FishbowlActivity extends AppCompatActivity
 
     // Active tab state (0: Home, 1: Logs, 2: Settings)
     private int activeTab = 0;
+
+    // Vitals on Home: read every two seconds, and only while Home is on screen.
+    private static final long VITALS_INTERVAL_MS = 2000L;
+    private final Handler vitalsHandler = new Handler(Looper.getMainLooper());
+    private VitalsReader vitalsReader;
+    private boolean vitalsResumed = false;
+    private final Runnable vitalsRunnable = new Runnable() {
+        @Override public void run() {
+            final VitalsReader reader = vitalsReader;
+            if (reader == null) return;
+            try {
+                bgExecutor.execute(() -> {
+                    try {
+                        List<VitalCard> cards = reader.sample(
+                                MediaStorageManager.getInstance(getApplicationContext()).getMediaRoot(),
+                                VideoChip.isSwitchedOn());
+                        runOnUiThread(() -> {
+                            if (vitalsReader == reader) homeUi.setVitals(cards);
+                        });
+                    } catch (Throwable ignored) {
+                        // a missing reading is not worth a crash
+                    }
+                });
+            } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                return;
+            }
+            vitalsHandler.postDelayed(this, VITALS_INTERVAL_MS);
+        }
+    };
+
+    private void updateVitals() {
+        vitalsHandler.removeCallbacks(vitalsRunnable);
+        vitalsReader = null;
+        if (vitalsResumed && activeTab == 0) {
+            vitalsReader = new VitalsReader(getApplicationContext());
+            vitalsHandler.post(vitalsRunnable);
+        }
+    }
 
     // State of the Compose Home screen and navigation bar
     private final HomeUi homeUi = new HomeUi();
@@ -474,6 +513,8 @@ public final class FishbowlActivity extends AppCompatActivity
     protected void onResume() {
         super.onResume();
         applySystemBarStyle();
+        vitalsResumed = true;
+        updateVitals();
         PasswordResetManager.getInstance(getApplicationContext()).checkOnce();
         if (controller != null) {
             controller.reconcileStateAsync();
@@ -508,6 +549,8 @@ public final class FishbowlActivity extends AppCompatActivity
 
     @Override
     protected void onStop() {
+        vitalsResumed = false;
+        updateVitals();
         controller.removeListener(this);
         controller.removeLogListener(this);
         UpdateManager.getInstance(this).removeListener(updateListener);
@@ -690,6 +733,7 @@ public final class FishbowlActivity extends AppCompatActivity
 
     private void renderActiveTab() {
         updateBottomNavSelection();
+        updateVitals();
 
         setChromeVisibilityForSetup(setupOverlayView != null && setupOverlayView.getVisibility() == View.VISIBLE);
 
