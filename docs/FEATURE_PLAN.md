@@ -1,6 +1,6 @@
 # Feature plan
 
-Plan for this independent fork. Status as of version 1.2.0 (2026-12-19). Paths are relative to
+Plan for this independent fork. Status as of version 1.3.0 (2026-12-19). Paths are relative to
 `app/src/main/java/com/fishbowl/app/`.
 
 The base is `main`: the upstream 1.4.10-beta.2 code, with the companion services removed, our
@@ -9,12 +9,12 @@ rewrite. Single fixes can still be copied from it later, since both are GPL v3.
 
 ## Built since this plan was written
 
-These were not in the steps below. They are in 1.2.0 unless noted: Jellyfin only, with the companion
+These were not in the steps below. They are in 1.2.0 unless noted (the Vitals cards are new in 1.3.0): Jellyfin only, with the companion
 services removed; target API 35 and Android 10 as the minimum; the Jetpack Compose interface with
 Material 3 Expressive; the "Use phone's video chip" switch with chip decoding and encoding, and one
 FFmpeg 8.1.3 with MediaCodec; subtitle fonts for burn-in; the memory profile; the bulk movie
 importer; the Live Update notification (Android 16, limited on Samsung); the web theme, also sent to
-other Jellyfin apps through the server's Custom CSS; the in-app Jellyfin reset; the folder helper in
+other Jellyfin apps through the server's Custom CSS; the Vitals cards on Home (battery, temperature, CPU, memory, storage, network, transcodes, video chip); the in-app Jellyfin reset; the folder helper in
 Jellyfin's web view; the TMDB address fix; and a runtime that is pinned by checksum and downloaded at
 build time instead of living in git.
 
@@ -36,7 +36,7 @@ Steps 1 and 2 can ship together.
 
 **Done:** the app is called Pocketfin (`dev.waadarsh.pocketfin`), the updater and bug reports point at
 this fork, release builds are signed with a private key kept outside git, and releases are published
-(1.2.0 is the latest). Java class names and the
+(1.3.0 is the latest). Java class names and the
 backup format keep their old names. The media folder is `PocketfinMedia`.
 
 **Left:**
