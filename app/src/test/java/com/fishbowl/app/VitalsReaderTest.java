@@ -23,11 +23,33 @@ public class VitalsReaderTest {
     @Test
     public void processorShareIsOfAllCores() {
         // 400 ticks at 100 per second is 4 busy seconds. Over 2 seconds on 8 cores that is 25 percent.
-        Assert.assertEquals(25.0, VitalsReader.cpuPercent(1000, 1400, 2000, 100, 8), 0.001);
-        Assert.assertEquals(100.0, VitalsReader.cpuPercent(0, 100000, 1000, 100, 4), 0.001);
-        Assert.assertEquals(0.0, VitalsReader.cpuPercent(500, 500, 2000, 100, 8), 0.001);
-        Assert.assertTrue(VitalsReader.cpuPercent(500, 400, 2000, 100, 8) < 0); // counter went back: a new process
-        Assert.assertTrue(VitalsReader.cpuPercent(0, 10, 0, 100, 8) < 0);
+        Assert.assertEquals(25.0, VitalsReader.cpuPercent(400, 2000, 100, 8), 0.001);
+        Assert.assertEquals(100.0, VitalsReader.cpuPercent(100000, 1000, 100, 4), 0.001);
+        Assert.assertEquals(0.0, VitalsReader.cpuPercent(0, 2000, 100, 8), 0.001);
+        Assert.assertTrue(VitalsReader.cpuPercent(10, 0, 100, 8) < 0);
+        Assert.assertTrue(VitalsReader.cpuPercent(-1, 2000, 100, 8) < 0);
+    }
+
+    @Test
+    public void countsWorkOfProcessesThatCameAndWent() {
+        java.util.Map<Integer, Long> before = new java.util.HashMap<>();
+        before.put(10, 1000L); // the server
+        before.put(20, 500L);  // an FFmpeg that is about to end
+        java.util.Map<Integer, Long> after = new java.util.HashMap<>();
+        after.put(10, 1100L);  // 100 more ticks
+        after.put(30, 250L);   // a new FFmpeg: all its 250 ticks are new
+        // The one that ended (20) is not counted, and nothing goes negative.
+        Assert.assertEquals(350, VitalsReader.busyTicks(before, after));
+        after.put(10, 900L);   // a counter that went back counts as nothing
+        Assert.assertEquals(250, VitalsReader.busyTicks(before, after));
+    }
+
+    @Test
+    public void recognisesFfmpegPrograms() {
+        Assert.assertTrue(VitalsReader.isFfmpegProgram("ffmpeg.bin\0-i\0x"));
+        Assert.assertTrue(VitalsReader.isFfmpegProgram("/data/lib/libffprobe.so\0-v"));
+        Assert.assertFalse(VitalsReader.isFfmpegProgram("/system/bin/sh\0/x/ffmpeg"));
+        Assert.assertFalse(VitalsReader.isFfmpegProgram("/data/lib/libdotnethost.so\0x"));
     }
 
     @Test
@@ -95,10 +117,10 @@ public class VitalsReaderTest {
 
     @Test
     public void processorCardStates() {
-        Assert.assertEquals("12%", VitalsReader.cpuCard(12.2, 8).getValue());
-        Assert.assertEquals("Server · 8 cores", VitalsReader.cpuCard(12.2, 8).getSub());
-        Assert.assertEquals("Server not running", VitalsReader.cpuCard(-1, 8).getSub());
-        Assert.assertEquals("Measuring", VitalsReader.cpuCard(-2, 8).getSub());
+        Assert.assertEquals("12%", VitalsReader.cpuCard(12.2).getValue());
+        Assert.assertEquals("Server + FFmpeg", VitalsReader.cpuCard(12.2).getSub());
+        Assert.assertEquals("Server not running", VitalsReader.cpuCard(-1).getSub());
+        Assert.assertEquals("Measuring", VitalsReader.cpuCard(-2).getSub());
     }
 
     @Test

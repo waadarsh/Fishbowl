@@ -41,8 +41,7 @@ final class VitalsReader {
     private static final double NETWORK_FULL_BYTES_PER_SECOND = 12_500_000d;
 
     private final Context context;
-    private long lastTicks = -1;
-    private int lastPid = -1;
+    private java.util.Map<Integer, Long> lastProcessTicks;
     private long lastTicksAtMs;
     private long lastRx = -1;
     private long lastTx = -1;
@@ -85,23 +84,36 @@ final class VitalsReader {
     }
 
     private VitalCard cpu(long now) {
-        int pid = serverPid();
-        if (pid < 0) {
-            lastTicks = -1;
-            lastPid = -1;
-            return cpuCard(-1, Runtime.getRuntime().availableProcessors());
+        int cores = Runtime.getRuntime().availableProcessors();
+        // The server, plus the FFmpeg and ffprobe programs it starts: that is where a transcode's work is done.
+        java.util.Map<Integer, Long> ticksNow = new java.util.HashMap<>();
+        boolean serverRunning = false;
+        File[] entries = new File("/proc").listFiles();
+        if (entries != null) {
+            for (File entry : entries) {
+                if (!isNumber(entry.getName())) continue;
+                String cmd = read(new File(entry, "cmdline"));
+                if (cmd == null) continue;
+                boolean server = isServer(cmd);
+                if (!server && !isFfmpegProgram(cmd)) continue;
+                long ticks = cpuTicks(read(new File(entry, "stat")));
+                if (ticks < 0) continue;
+                ticksNow.put(Integer.parseInt(entry.getName()), ticks);
+                serverRunning |= server;
+            }
         }
-        long ticks = cpuTicks(read(new File("/proc/" + pid + "/stat")));
+        if (!serverRunning) {
+            lastProcessTicks = null;
+            return cpuCard(-1);
+        }
         double percent = -2; // first reading: nothing to compare with yet
-        if (ticks >= 0 && pid == lastPid && lastTicks >= 0) {
-            percent = cpuPercent(lastTicks, ticks, now - lastTicksAtMs, clockTicksPerSecond(),
-                    Runtime.getRuntime().availableProcessors());
+        if (lastProcessTicks != null) {
+            percent = cpuPercent(busyTicks(lastProcessTicks, ticksNow), now - lastTicksAtMs, clockTicksPerSecond(), cores);
             if (percent < 0) percent = -2;
         }
-        lastPid = pid;
-        lastTicks = ticks;
+        lastProcessTicks = ticksNow;
         lastTicksAtMs = now;
-        return cpuCard(percent, Runtime.getRuntime().availableProcessors());
+        return cpuCard(percent);
     }
 
     private VitalCard memory() {
@@ -233,10 +245,31 @@ final class VitalsReader {
         }
     }
 
-    /** Share of the whole processor (all cores) used between two readings, 0 to 100. */
-    static double cpuPercent(long ticksBefore, long ticksAfter, long elapsedMs, long ticksPerSecond, int cores) {
-        if (elapsedMs <= 0 || ticksPerSecond <= 0 || cores <= 0 || ticksAfter < ticksBefore) return -1;
-        double busySeconds = (ticksAfter - ticksBefore) / (double) ticksPerSecond;
+    /** An FFmpeg or ffprobe program, not a shell script that starts one. */
+    static boolean isFfmpegProgram(String cmdline) {
+        String first = firstArgument(cmdline);
+        String name = first.substring(first.lastIndexOf('/') + 1);
+        return name.contains("ffmpeg") || name.contains("ffprobe");
+    }
+
+    /**
+     * Ticks used between two readings by a changing set of processes. A process that was not there
+     * before counts in full, since it started after the last reading; one that has ended is not counted.
+     */
+    static long busyTicks(java.util.Map<Integer, Long> before, java.util.Map<Integer, Long> after) {
+        long total = 0;
+        for (java.util.Map.Entry<Integer, Long> e : after.entrySet()) {
+            Long old = before.get(e.getKey());
+            long delta = e.getValue() - (old == null ? 0 : old);
+            if (delta > 0) total += delta;
+        }
+        return total;
+    }
+
+    /** Share of the whole processor (all cores) used by {@code busyTicks} over the time, 0 to 100. */
+    static double cpuPercent(long busyTicks, long elapsedMs, long ticksPerSecond, int cores) {
+        if (elapsedMs <= 0 || ticksPerSecond <= 0 || cores <= 0 || busyTicks < 0) return -1;
+        double busySeconds = busyTicks / (double) ticksPerSecond;
         double percent = busySeconds / (elapsedMs / 1000d * cores) * 100d;
         return Math.max(0, Math.min(100, percent));
     }
@@ -273,15 +306,15 @@ final class VitalsReader {
 
     /** tenths is the battery's own unit, tenths of a degree Celsius. */
     static VitalCard temperatureCard(int tenths) {
-        if (tenths == Integer.MIN_VALUE) return new VitalCard("temperature", "Temperature", "—", "Battery", null);
+        if (tenths == Integer.MIN_VALUE) return new VitalCard("temperature", "Temp", "—", "Battery", null);
         double c = tenths / 10d;
         // The ring runs from a cool 20 degrees to a hot 50.
-        return new VitalCard("temperature", "Temperature", String.format(Locale.US, "%.1f °C", c), "Battery",
+        return new VitalCard("temperature", "Temp", String.format(Locale.US, "%.1f °C", c), "Battery",
                 fraction(c - 20, 30));
     }
 
-    static VitalCard cpuCard(double percent, int cores) {
-        String sub = "Server · " + cores + " cores";
+    static VitalCard cpuCard(double percent) {
+        String sub = "Server + FFmpeg";
         if (percent == -1) return new VitalCard("cpu", "CPU", "—", "Server not running", null);
         if (percent < 0) return new VitalCard("cpu", "CPU", "…", "Measuring", null);
         return new VitalCard("cpu", "CPU", Math.round(percent) + "%", sub, (float) (percent / 100d));
