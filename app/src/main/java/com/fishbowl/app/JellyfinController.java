@@ -962,6 +962,7 @@ public class JellyfinController {
             env.put("DOTNET_TieredPGO", "0");
 
             JellyfinBootstrapper.addPathFix(ctx, env);
+            FontConfig.apply(prefixDir, env);
             Context memoryContext = ctx != null ? ctx : appContext;
             try {
                 VideoChip.applyHevcOutput(JellyfinEncodingConfig.getEncodingXmlFile(),
