@@ -59,10 +59,17 @@ jobs:
           rm -f out/libe_sqlite3.so* out/libSkiaSharp.so* out/libHarfBuzzSharp.so*
           # Documentation generated during the build
           find out -name '*.xml' -type f -delete
+      - name: Look for the patch in the build
+        run: |
+          ls -la out/MediaBrowser.Providers.dll
+          echo "TmdbApiHost (utf-8): $(grep -a -c 'TmdbApiHost' out/MediaBrowser.Providers.dll || true)"
+          echo "TmdbApiKey (utf-8): $(grep -a -c 'TmdbApiKey' out/MediaBrowser.Providers.dll || true)"
+          grep -n 'TmdbApiHost' src/MediaBrowser.Providers/Plugins/Tmdb/TmdbClientManager.cs || true
+          find src -name MediaBrowser.Providers.dll -path '*bin*' -exec ls -la {} \;
       - name: Check that the patch is in the build
         run: |
           set -euo pipefail
-          grep -q 'TmdbApiHost' out/MediaBrowser.Providers.dll
+          grep -a -q 'TmdbApiHost' out/MediaBrowser.Providers.dll
           ls out | grep -E '^(jellyfin|Jellyfin\.Server)\.dll$'
           jq -r '.runtimeOptions | .tfm, .rollForward, (.frameworks[] | .name + " " + .version)' out/jellyfin.runtimeconfig.json
       - name: List what was built
@@ -70,6 +77,7 @@ jobs:
           (cd out && find . -type f -print0 | sort -z | xargs -0 sha256sum) > jellyfin-server-files.sha256
           echo "$(wc -l < jellyfin-server-files.sha256) files, $(du -sm out | cut -f1) MB"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
           name: jellyfin-server
           path: |
