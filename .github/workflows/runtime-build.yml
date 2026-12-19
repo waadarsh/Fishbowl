@@ -43,14 +43,14 @@ jobs:
             git apply --check -p1 "${patch}"
             git apply -p1 "${patch}"
           done
-      # The runner's newest SDK has newer code analyzers than Jellyfin 12.4 was written for, and the
-      # Release build turns their style warnings into errors; they are not build problems.
+      # The runner's newest SDK has newer code analyzers than Jellyfin 12.4 was written for, and its
+      # editorconfig makes their style findings errors; they do not change the compiled code.
       - name: Publish for Android (bionic, arm64)
         run: |
           set -euo pipefail
           rid=$(jq -r '."runtime-id"' runtime/versions.json)
           dotnet publish src/Jellyfin.Server --configuration Release --runtime "${rid}" \
-            --output out --no-self-contained -p:DebugType=None -p:TreatWarningsAsErrors=false
+            --output out --no-self-contained -p:DebugType=None -p:RunAnalyzers=false
           dotnet build-server shutdown
       - name: Tidy the output
         run: |
