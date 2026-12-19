@@ -251,6 +251,75 @@ abstract class PrepareServerPrograms extends DefaultTask {
     }
 }
 
+// The runtime (Jellyfin, .NET, FFmpeg and their libraries) is not in git. runtime/runtime.lock pins
+// every piece by SHA-256; they come from a release of the fork, or from the folder or address given as
+// -PruntimeSource=<folder or base URL ending in />, and are kept in the Gradle user home between builds.
+abstract class FetchRuntime extends DefaultTask {
+    @InputFile abstract RegularFileProperty getLock()
+    @Input @Optional abstract Property<String> getSource()
+    @Internal abstract DirectoryProperty getCache()
+    @OutputDirectory abstract DirectoryProperty getOutput()
+
+    static String sha256(File file) {
+        def digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.withInputStream { stream ->
+            def buffer = new byte[1 << 16]
+            int read
+            while ((read = stream.read(buffer)) > 0) digest.update(buffer, 0, read)
+        }
+        return digest.digest().collect { String.format("%02x", it & 0xff) }.join()
+    }
+
+    @TaskAction
+    void fetch() {
+        def lock = new groovy.json.JsonSlurper().parse(lock.get().asFile)
+        def out = output.get().asFile
+        def cacheDir = new File(cache.get().asFile, lock.tag)
+        out.mkdirs()
+        cacheDir.mkdirs()
+        def wanted = lock.pieces.collect { it.name } as Set
+        out.listFiles().each { if (!wanted.contains(it.name)) it.delete() }
+        def base = source.getOrNull() ?: lock.url
+        for (piece in lock.pieces) {
+            def target = new File(out, piece.name)
+            def cached = new File(cacheDir, piece.name)
+            if (!(cached.isFile() && cached.length() == piece.size && sha256(cached) == piece.sha256)) {
+                def part = new File(cacheDir, piece.name + ".part")
+                if (base.startsWith("http")) {
+                    logger.lifecycle("Downloading " + piece.name)
+                    def connection = new URL(base + piece.name).openConnection()
+                    connection.connectTimeout = 30000
+                    connection.readTimeout = 120000
+                    connection.inputStream.withStream { input -> part.withOutputStream { it << input } }
+                } else {
+                    part.bytes = new File(base, piece.name).bytes
+                }
+                if (part.length() != piece.size || sha256(part) != piece.sha256) {
+                    part.delete()
+                    throw new GradleException("The runtime piece " + piece.name + " is not the one runtime/runtime.lock pins ("
+                            + base + ")")
+                }
+                cached.delete()
+                part.renameTo(cached)
+            }
+            if (!(target.isFile() && target.length() == piece.size && sha256(target) == piece.sha256)) {
+                target.bytes = cached.bytes
+            }
+        }
+    }
+}
+
+def fetchRuntime = tasks.register("fetchRuntime", FetchRuntime) {
+    lock = layout.projectDirectory.file("../runtime/runtime.lock")
+    if (project.hasProperty("runtimeSource")) source = project.property("runtimeSource")
+    cache = layout.dir(provider { new File(gradle.gradleUserHomeDir, "pocketfin-runtime") })
+    output = layout.buildDirectory.dir("generated/runtime")
+}
+tasks.withType(Test).configureEach {
+    dependsOn(fetchRuntime)
+    systemProperty "runtime.dir", layout.buildDirectory.dir("generated/runtime").get().asFile.path
+}
+
 def prepareServerPrograms = tasks.register("prepareServerPrograms", PrepareServerPrograms) {
     programs = layout.projectDirectory.dir("src/main/programs")
     launcher = layout.projectDirectory.file("src/main/native/dotnethost.c")
@@ -259,5 +328,6 @@ def prepareServerPrograms = tasks.register("prepareServerPrograms", PrepareServe
 androidComponents {
     onVariants(selector().all()) { variant ->
         variant.sources.jniLibs.addGeneratedSourceDirectory(prepareServerPrograms) { it.output }
+        variant.sources.assets.addGeneratedSourceDirectory(fetchRuntime) { it.output }
     }
 }

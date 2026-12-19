@@ -5,43 +5,62 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
 public class TmdbHostTest {
 
+    private static final String CONFIG = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+            + "<PluginConfiguration xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\n"
+            + "  <TmdbApiKey />\n  <TmdbApiHost />\n  <IncludeAdult>false</IncludeAdult>\n"
+            + "</PluginConfiguration>\n";
+
     @Rule
     public TemporaryFolder tmp = new TemporaryFolder();
 
-    private static byte[] dllWith(String host) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        out.write(new byte[]{1, 2, 3});
-        out.write(TmdbHost.literal(host));
-        out.write(new byte[]{9, 8, 7});
-        return out.toByteArray();
+    private static String text(File file) throws IOException {
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
     }
 
     @Test
-    public void switchesBetweenHostsWithoutChangingTheFileSize() throws IOException {
-        File dll = tmp.newFile("MediaBrowser.Providers.dll");
-        Files.write(dll.toPath(), dllWith(TmdbHost.ORIGINAL));
+    public void createsTheSettingsFileWhenTheServerHasNotYet() throws IOException {
+        File config = new File(tmp.getRoot(), "plugins/configurations/Jellyfin.Plugin.Tmdb.xml");
+
+        Assert.assertTrue(TmdbHost.setHost(config, TmdbHost.ALTERNATE));
+
+        String text = text(config);
+        Assert.assertTrue(text.contains("<TmdbApiHost>api.tmdb.org</TmdbApiHost>"));
+        Assert.assertTrue(text.contains("<PluginConfiguration"));
+        Assert.assertTrue(text.trim().endsWith("</PluginConfiguration>"));
+    }
+
+    @Test
+    public void switchesBetweenHostsAndKeepsOtherSettings() throws IOException {
+        File config = tmp.newFile("Jellyfin.Plugin.Tmdb.xml");
+        Files.write(config.toPath(), CONFIG.getBytes(StandardCharsets.UTF_8));
 
         for (String host : new String[]{TmdbHost.ALTERNATE, TmdbHost.FAIL_FAST,
-                TmdbHost.ALTERNATE, TmdbHost.ORIGINAL}) {
-            Assert.assertTrue(TmdbHost.setHost(dll, host));
-            Assert.assertArrayEquals(dllWith(host), Files.readAllBytes(dll.toPath()));
-            Assert.assertFalse(TmdbHost.setHost(dll, host));
+                TmdbHost.ALTERNATE, TmdbHost.FAIL_FAST}) {
+            Assert.assertTrue(TmdbHost.setHost(config, host));
+            Assert.assertEquals(CONFIG.replace("<TmdbApiHost />",
+                    "<TmdbApiHost>" + host + "</TmdbApiHost>"), text(config));
+            Assert.assertFalse(TmdbHost.setHost(config, host));
         }
     }
 
     @Test
-    public void leavesAnUnknownAssemblyAlone() throws IOException {
-        File dll = tmp.newFile("Other.dll");
-        Files.write(dll.toPath(), new byte[]{1, 2, 3, 4});
+    public void addsTheSettingToAFileThatLacksIt() throws IOException {
+        File config = tmp.newFile("Jellyfin.Plugin.Tmdb.xml");
+        String old = CONFIG.replace("  <TmdbApiHost />\n", "");
+        Files.write(config.toPath(), old.getBytes(StandardCharsets.UTF_8));
 
-        Assert.assertFalse(TmdbHost.setHost(dll, TmdbHost.ALTERNATE));
-        Assert.assertArrayEquals(new byte[]{1, 2, 3, 4}, Files.readAllBytes(dll.toPath()));
+        Assert.assertTrue(TmdbHost.setHost(config, TmdbHost.ALTERNATE));
+
+        String text = text(config);
+        Assert.assertTrue(text.contains("<TmdbApiHost>api.tmdb.org</TmdbApiHost>"));
+        Assert.assertTrue(text.contains("<TmdbApiKey />"));
+        Assert.assertTrue(text.contains("<IncludeAdult>false</IncludeAdult>"));
     }
 }

@@ -74,7 +74,7 @@ public class ParallelXzInputStreamTest {
     /** The files that are really shipped: every piece opens, and together they are one whole tar. */
     @Test
     public void theShippedBundleIsAWholeTar() throws Exception {
-        File[] files = new File("src/main/assets").listFiles((dir, name) ->
+        File[] files = new File(System.getProperty("runtime.dir", "build/generated/runtime")).listFiles((dir, name) ->
                 name.startsWith("jellyfin-bootstrap.tar.") && name.endsWith(".xz"));
         Arrays.sort(files);
         List<ParallelXzInputStream.Piece> pieces = new ArrayList<>();
@@ -82,13 +82,24 @@ public class ParallelXzInputStreamTest {
 
         int entries = 0;
         boolean jellyfin = false;
+        List<String> leftovers = new ArrayList<>();
         try (TarArchiveInputStream tar = new TarArchiveInputStream(new ParallelXzInputStream(pieces, 4))) {
             for (TarArchiveEntry entry; (entry = tar.getNextEntry()) != null; ) {
                 entries++;
                 jellyfin |= entry.getName().endsWith("lib/jellyfin/jellyfin.dll");
+                String name = entry.getName();
+                if (!entry.isDirectory() && (name.endsWith(".a") || name.contains("/9.0.") || name.contains("installed-tests/")
+                        || name.contains("var/lib/dpkg/") || name.contains("var/lib/apt/")
+                        || (name.contains("lib/dotnet/") && name.endsWith(".h"))
+                        || name.matches(".*/jellyfin-web/.*noto-sans-(hk|jp|kr|sc|tc)-.*")
+                        || name.endsWith("subtitles-octopus-worker-legacy.js")
+                        || name.matches("(\\./)?bin/.+") || name.endsWith("lib/libpython3.14.so"))) {
+                    leftovers.add(name);
+                }
             }
         }
-        assertTrue("only " + entries + " entries", entries > 5000);
+        assertTrue("only " + entries + " entries", entries > 2000);
+        assertTrue("slimmed away, but shipped: " + leftovers, leftovers.isEmpty());
         assertTrue(jellyfin);
     }
 }

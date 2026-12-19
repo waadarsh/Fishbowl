@@ -880,7 +880,7 @@ public class JellyfinController {
             JellyfinBootstrapper.deployAlignedWebp(ctx != null ? ctx : appContext);
             VideoChip.deploy(ctx != null ? ctx : appContext);
             ServerPrograms.link(ctx != null ? ctx : appContext);
-            TmdbHost.apply(TermuxConstants.TERMUX_PREFIX_DIR);
+            TmdbHost.apply(dataDir);
 
             File homeDir     = TermuxConstants.TERMUX_HOME_DIR;
             File configDir   = new File(homeDir, ".config/jellyfin");

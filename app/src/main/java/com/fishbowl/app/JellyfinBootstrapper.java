@@ -25,7 +25,9 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 public class JellyfinBootstrapper {
 
     private static final String TAG = "JellyfinBootstrapper";
-    private static final String INITIALIZED_MARKER_FILE = ".jellyfin_initialized_v12.3.0";
+    private static final String INITIALIZED_MARKER_FILE = ".jellyfin_initialized_v12.4.0-2";
+    /** The runtime with Jellyfin 12.4 and the FFmpeg 7.1 it first shipped with. */
+    private static final String LEGACY_V124_MARKER_FILE = ".jellyfin_initialized_v12.4.0";
     private static final String LEGACY_V123_MARKER_FILE = ".jellyfin_initialized_v12.3.0";
     /** The runtime, as the pieces tools/pack-bootstrap.py makes. */
     private static final String ASSET_PREFIX = "jellyfin-bootstrap.tar.";
@@ -88,6 +90,10 @@ public class JellyfinBootstrapper {
             File marker123 = new File(TermuxConstants.TERMUX_FILES_DIR, LEGACY_V123_MARKER_FILE);
             if (marker123.exists()) {
                 marker123.delete();
+            }
+            File marker124 = new File(TermuxConstants.TERMUX_FILES_DIR, LEGACY_V124_MARKER_FILE);
+            if (marker124.exists()) {
+                marker124.delete();
             }
             File legacyMarker = new File(TermuxConstants.TERMUX_FILES_DIR, ".jellyfin_initialized_v10.11.11");
             if (legacyMarker.exists()) {
@@ -583,6 +589,10 @@ public class JellyfinBootstrapper {
             File marker123 = new File(TermuxConstants.TERMUX_FILES_DIR, LEGACY_V123_MARKER_FILE);
             if (marker123.exists()) {
                 marker123.delete();
+            }
+            File marker124 = new File(TermuxConstants.TERMUX_FILES_DIR, LEGACY_V124_MARKER_FILE);
+            if (marker124.exists()) {
+                marker124.delete();
             }
             File legacyMarker = new File(TermuxConstants.TERMUX_FILES_DIR, ".jellyfin_initialized_v10.11.11");
             if (legacyMarker.exists()) {
